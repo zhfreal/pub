@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>zhfreal/pub Ubuntu APT Repository</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --code-bg: #020617;
+      --border: #334155;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --code-bg: #f1f5f9;
+        --border: #cbd5e1;
+      }
+    }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 2rem 1rem;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    h1, h2, h3 {
+      margin-top: 0;
+    }
+    a {
+      color: var(--accent);
+    }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      font-size: 0.9rem;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .muted {
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>zhfreal/pub Ubuntu APT Repository</h1>
+    <p class="muted">
+      Signed APT repository for backported Ubuntu LTS packages built from
+      <a href="https://launchpad.net/ubuntu/+source/openssh/">Ubuntu Launchpad sources</a> via
+      <a href="https://github.com/zhfreal/pub">zhfreal/pub</a>.
+      Supported architectures: <code>amd64</code>, <code>arm64</code>.
+    </p>
+
+    <div class="card">
+      <h2>1. Import Signing Key</h2>
+      <pre><code>curl -fsSL https://zhfreal.github.io/pub/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/zhfreal-pub-archive-keyring.gpg</code></pre>
+      <p>
+        Signing Key Fingerprint: <code>7413 D588 3D97 79FA 6324  7653 4F68 4EF7 510D 1CC5</code>
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>2. Add APT Source &amp; Install OpenSSH</h2>
+      <p>
+        Packages: <code>openssh-server</code>, <code>openssh-client</code>, <code>openssh-common</code>,
+        <code>openssh-sftp-server</code>, <code>ssh</code>, <code>ssh-askpass-gnome</code>, <code>openssh-tests</code>.
+      </p>
+      <h3>Ubuntu 26.04 LTS (Resolute Raccoon)</h3>
+      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt resolute main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub.list
+sudo apt-get update
+sudo apt-get install -y openssh-server openssh-client</code></pre>
+      <h3>Ubuntu 24.04 LTS (Noble Numbat)</h3>
+      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt noble main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub.list
+sudo apt-get update
+sudo apt-get install -y openssh-server openssh-client</code></pre>
+    </div>
+
+    <div class="card">
+      <h2>Automated Updates &amp; GitHub Releases</h2>
+      <p>
+        A daily GitHub Actions job checks <a href="https://launchpad.net/ubuntu/+source/openssh/">Launchpad</a>
+        for new <code>openssh</code> releases, builds and container-tests <code>amd64</code> and <code>arm64</code>
+        <code>.deb</code> packages for Ubuntu 24.04 and 26.04, and publishes signed assets to
+        <a href="https://github.com/zhfreal/pub/releases">GitHub Releases</a> and this APT repository.
+      </p>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,221 @@
+Package: openssh-client
+Source: openssh
+Version: 1:10.6p2-1ubuntu2~26.04.1
+Architecture: arm64
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Installed-Size: 2645
+Depends: openssh-common (= 1:10.6p2-1ubuntu2~26.04.1), systemd | systemd-standalone-sysusers | systemd-sysusers, libc6 (>= 2.42), libedit2 (>= 2.11-20080614-0), libselinux1 (>= 3.1~), libssl3t64 (>= 3.0.0), zlib1g (>= 1:1.1.4)
+Recommends: xauth
+Suggests: keychain, libpam-ssh, monkeysphere, ssh-askpass
+Conflicts: openssh-server (<< 1:10.3p1-6~)
+Breaks: openssh-sk-helper
+Replaces: openssh-sk-helper, ssh
+Provides: ssh-client
+Filename: pool/resolute/main/o/openssh/openssh-client_10.6p2-1ubuntu2~26.04.1_arm64.deb
+Size: 767714
+MD5sum: 0e6a1ab8319fb56da5cb5e4563e2516b
+SHA1: d9c7193babea89536a15abc59bc5e8b19b309bb0
+SHA256: 9edc86c453ad9729d04886ef6690247c9cb529528aa42a436c62be1d817a808d
+Section: net
+Priority: standard
+Multi-Arch: foreign
+Homepage: https://www.openssh.com/
+Description: secure shell (SSH) client, for secure access to remote machines
+ This is the portable version of OpenSSH, a free implementation of
+ the Secure Shell protocol as specified by the IETF secsh working
+ group.
+ .
+ Ssh (Secure Shell) is a program for logging into a remote machine
+ and for executing commands on a remote machine.
+ It provides secure encrypted communications between two untrusted
+ hosts over an insecure network. X11 connections and arbitrary TCP/IP
+ ports can also be forwarded over the secure channel.
+ It can be used to provide applications with a secure communication
+ channel.
+ .
+ This package provides the ssh, scp and sftp clients, the ssh-agent
+ and ssh-add programs to make public key authentication more convenient,
+ and the ssh-keyscan, ssh-copy-id and ssh-argv0 utilities.
+ .
+ In some countries it may be illegal to use any encryption at all
+ without a special permit.
+Original-Maintainer: Debian OpenSSH Maintainers <debian-ssh@lists.debian.org>
+
+Package: openssh-common
+Source: openssh
+Version: 1:10.6p2-1ubuntu2~26.04.1
+Architecture: arm64
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Installed-Size: 1077
+Depends: libc6 (>= 2.38), libfido2-1 (>= 1.8.0), libselinux1 (>= 3.1~), libssl3t64 (>= 3.0.0)
+Breaks: openssh-client (<< 1:10.3p1-6~)
+Replaces: openssh-client (<< 1:10.3p1-6~)
+Filename: pool/resolute/main/o/openssh/openssh-common_10.6p2-1ubuntu2~26.04.1_arm64.deb
+Size: 346014
+MD5sum: c194e6f3174c5bb4314b55dee91bd01b
+SHA1: 39742f4e57979c4246bdcc2bbfc63fa7a59fad6a
+SHA256: 6b1324faf4b4ea281cf45e613425832d3fa2986f776fed2b65bb156363f1da28
+Section: net
+Priority: standard
+Multi-Arch: foreign
+Homepage: https://www.openssh.com/
+Description: common files for OpenSSH
+ This package provides common files shared among all OpenSSH packages,
+ including documentation and the ssh-keygen utility.
+Original-Maintainer: Debian OpenSSH Maintainers <debian-ssh@lists.debian.org>
+
+Package: openssh-server
+Source: openssh
+Version: 1:10.6p2-1ubuntu2~26.04.1
+Architecture: arm64
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Installed-Size: 2792
+Depends: libpam-modules, libpam-runtime, openssh-common (= 1:10.6p2-1ubuntu2~26.04.1), openssh-sftp-server, procps, ucf, debconf (>= 0.5) | debconf-2.0, systemd | systemd-standalone-sysusers | systemd-sysusers, libaudit1 (>= 1:2.2.1), libc6 (>= 2.42), libcrypt1 (>= 1:4.1.0), libpam0g (>= 0.99.7.1), libselinux1 (>= 3.1~), libssl3t64 (>= 3.0.0), libwrap0 (>= 7.6-4~), zlib1g (>= 1:1.1.4)
+Recommends: default-logind | logind | libpam-systemd, ncurses-term, passwd, xauth, ssh-import-id
+Suggests: molly-guard, monkeysphere, ssh-askpass, ufw
+Replaces: ssh
+Provides: ssh-server
+Filename: pool/resolute/main/o/openssh/openssh-server_10.6p2-1ubuntu2~26.04.1_arm64.deb
+Size: 640934
+MD5sum: 8318a85fc4164aa636c4067e44184944
+SHA1: c8fa772a084efdd6ea12000da3205e40c35498c7
+SHA256: 79e1f1d1a548f7f40097f084909d33c4dee7ad7e52220898855424c00e6f980a
+Section: net
+Priority: optional
+Multi-Arch: foreign
+Homepage: https://www.openssh.com/
+Description: secure shell (SSH) server, for secure access from remote machines
+ This is the portable version of OpenSSH, a free implementation of
+ the Secure Shell protocol as specified by the IETF secsh working
+ group.
+ .
+ Ssh (Secure Shell) is a program for logging into a remote machine
+ and for executing commands on a remote machine.
+ It provides secure encrypted communications between two untrusted
+ hosts over an insecure network. X11 connections and arbitrary TCP/IP
+ ports can also be forwarded over the secure channel.
+ It can be used to provide applications with a secure communication
+ channel.
+ .
+ This package provides the sshd server.
+ .
+ In some countries it may be illegal to use any encryption at all
+ without a special permit.
+Original-Maintainer: Debian OpenSSH Maintainers <debian-ssh@lists.debian.org>
+
+Package: openssh-sftp-server
+Source: openssh
+Version: 1:10.6p2-1ubuntu2~26.04.1
+Architecture: arm64
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Installed-Size: 145
+Depends: openssh-common (= 1:10.6p2-1ubuntu2~26.04.1), libc6 (>= 2.38)
+Recommends: openssh-server | ssh-server
+Enhances: openssh-server, ssh-server
+Breaks: openssh-server (<< 1:6.5p1-5)
+Replaces: openssh-server (<< 1:6.5p1-5)
+Filename: pool/resolute/main/o/openssh/openssh-sftp-server_10.6p2-1ubuntu2~26.04.1_arm64.deb
+Size: 36992
+MD5sum: f885a8ec40f94c51121af123988aad3a
+SHA1: 5670232c430bf092719833e608097cd8e02586ef
+SHA256: d612178a353079e8d92eca01532ec371e63085f2e139617fe56f4d165396158f
+Section: net
+Priority: optional
+Multi-Arch: foreign
+Homepage: https://www.openssh.com/
+Description: secure shell (SSH) sftp server module, for SFTP access from remote machines
+ This is the portable version of OpenSSH, a free implementation of
+ the Secure Shell protocol as specified by the IETF secsh working
+ group.
+ .
+ Ssh (Secure Shell) is a program for logging into a remote machine
+ and for executing commands on a remote machine.
+ It provides secure encrypted communications between two untrusted
+ hosts over an insecure network. X11 connections and arbitrary TCP/IP
+ ports can also be forwarded over the secure channel.
+ It can be used to provide applications with a secure communication
+ channel.
+ .
+ This package provides the SFTP server module for the SSH server. It
+ is needed if you want to access your SSH server with SFTP. The SFTP
+ server module also works with other SSH daemons like dropbear.
+ .
+ OpenSSH's sftp and sftp-server implement revision 3 of the SSH filexfer
+ protocol described in:
+ .
+  http://www.openssh.com/txt/draft-ietf-secsh-filexfer-02.txt
+ .
+ Newer versions of the draft will not be supported, though some features
+ are individually implemented as extensions.
+Original-Maintainer: Debian OpenSSH Maintainers <debian-ssh@lists.debian.org>
+
+Package: openssh-tests
+Source: openssh
+Version: 1:10.6p2-1ubuntu2~26.04.1
+Architecture: arm64
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Installed-Size: 7896
+Depends: openssh-common (= 1:10.6p2-1ubuntu2~26.04.1), openssl, putty-tools (>= 0.67-2), python3-twisted, libc6 (>= 2.38), libssl3t64 (>= 3.0.0), zlib1g (>= 1:1.1.4)
+Filename: pool/resolute/main/o/openssh/openssh-tests_10.6p2-1ubuntu2~26.04.1_arm64.deb
+Size: 2084334
+MD5sum: 24cf8dd1b8add7bac0a3c83cf3394e0b
+SHA1: 0d354a7e5ac6e3e466b24212b5759a650560e8eb
+SHA256: bb5af7222017a2c0e9dcb5ed9f21d86723b5fb3785d40315821f02f5f5e8fca5
+Section: net
+Priority: optional
+Multi-Arch: foreign
+Homepage: https://www.openssh.com/
+Description: OpenSSH regression tests
+ This package provides OpenSSH's regression test suite.  It is mainly
+ intended for use with the autopkgtest system, though can also be run
+ directly using /usr/lib/openssh/regress/run-tests.
+Original-Maintainer: Debian OpenSSH Maintainers <debian-ssh@lists.debian.org>
+
+Package: ssh
+Source: openssh
+Version: 1:10.6p2-1ubuntu2~26.04.1
+Architecture: arm64
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Installed-Size: 10
+Depends: openssh-client (>= 1:10.6p2-1ubuntu2~26.04.1), openssh-server (>= 1:10.6p2-1ubuntu2~26.04.1), openssh-common (= 1:10.6p2-1ubuntu2~26.04.1)
+Filename: pool/resolute/main/o/openssh/ssh_10.6p2-1ubuntu2~26.04.1_arm64.deb
+Size: 1042
+MD5sum: d565de28bccb0518dfe3a100b3e7cd6e
+SHA1: 1d2f49c121e430c371f988c29f41f25abefd27f5
+SHA256: 9271db68369a29922f5168e152f2373915814fdaf781f29ea64e702353b7f15e
+Section: net
+Priority: optional
+Multi-Arch: foreign
+Homepage: https://www.openssh.com/
+Description: secure shell client and server (metapackage)
+ This metapackage is a convenient way to install both the OpenSSH client
+ and the OpenSSH server. It provides nothing in and of itself, so you
+ may remove it if nothing depends on it.
+Original-Maintainer: Debian OpenSSH Maintainers <debian-ssh@lists.debian.org>
+
+Package: ssh-askpass-gnome
+Source: openssh
+Version: 1:10.6p2-1ubuntu2~26.04.1
+Architecture: arm64
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Installed-Size: 94
+Depends: openssh-client | ssh (>= 1:1.2pre7-4), openssh-common (= 1:10.6p2-1ubuntu2~26.04.1), libc6 (>= 2.38), libglib2.0-0t64 (>= 2.12.0), libgtk-3-0t64 (>= 3.19.12)
+Replaces: ssh (<< 1:3.5p1-3)
+Provides: ssh-askpass
+Filename: pool/resolute/main/o/openssh/ssh-askpass-gnome_10.6p2-1ubuntu2~26.04.1_arm64.deb
+Size: 14744
+MD5sum: 6dc5d54307d749b5f1ea97f3a5d738b9
+SHA1: 3e9a5327684a2ba57ee214da352a99ecaf57ddd9
+SHA256: 617b551551b85893e609896cff61b91b3bd83797b5987b06c1e1234a1544b976
+Section: gnome
+Priority: optional
+Multi-Arch: foreign
+Homepage: https://www.openssh.com/
+Description: interactive X program to prompt users for a passphrase for ssh-add
+ This has been split out of the main openssh-client package so that
+ openssh-client does not need to depend on GTK+.
+ .
+ You probably want the ssh-askpass package instead, but this is
+ provided to add to your choice and/or confusion.
+Original-Maintainer: Debian OpenSSH Maintainers <debian-ssh@lists.debian.org>
+

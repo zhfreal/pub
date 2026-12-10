@@ -1,0 +1,36 @@
+Architectures: amd64 arm64
+Codename: resolute
+Components: main
+Date: Thu, 10 Dec 2026 06:51:48 +0000
+Description: zhfreal Public Ubuntu resolute APT Repository
+Label: zhfreal-pub
+Origin: zhfreal-pub
+Suite: resolute
+MD5Sum:
+ cd98ce1c3535f49a79e7623d089ced57             9927 main/binary-amd64/Packages
+ 4072477be7533b8f6468aad2b3d2cfea             2898 main/binary-amd64/Packages.gz
+ 01afd75507eb4d0023d323801c30fcc7             2856 main/binary-amd64/Packages.xz
+ d1b4eb14d11cdf1b9bc9078950865666             9927 main/binary-arm64/Packages
+ 85e99bbdbd90d634fc70372293fc8932             2895 main/binary-arm64/Packages.gz
+ 2a045653e711bedc9789aafa6c04c7db             2852 main/binary-arm64/Packages.xz
+SHA1:
+ aa033acac71bc26a0152552b043d043256d33526             9927 main/binary-amd64/Packages
+ 963d7626a72ae5afb06a0a82f28cbc34ccfdc7e7             2898 main/binary-amd64/Packages.gz
+ 89d7a57da7b5556655562f41f72ebeaccdd6aec5             2856 main/binary-amd64/Packages.xz
+ ea564e5a2322d422709973412aa7b9c48c250466             9927 main/binary-arm64/Packages
+ b391d2e995910e7c7194082d11060d44014f0f44             2895 main/binary-arm64/Packages.gz
+ 0946729c57f7716ec25065d8b7f7a6681cf3f15d             2852 main/binary-arm64/Packages.xz
+SHA256:
+ 01c831e14917db3297984125742639b98bbeed28a2552bc4f62607e3ad58c96a             9927 main/binary-amd64/Packages
+ baeea4a1ac5f6027f2e110ff90cbdb14e6519f9e39af2543d649fb8feb1f16cb             2898 main/binary-amd64/Packages.gz
+ d802e35c48b46c5c6352cd200dafeca8714f45a44c05317a8e34bd31fe7db722             2856 main/binary-amd64/Packages.xz
+ 7705a9d5dbc4b920482a9bb84d2efe336f76035312c5888ea434d4d6b5108267             9927 main/binary-arm64/Packages
+ 0fb07206a0df015c0a518b213f38e9c9627aecdd9e781a2ac4e46f47fdb2dbe7             2895 main/binary-arm64/Packages.gz
+ 8302ab9667d707d20c6b244a48609f704874fa9dcded9ad5f9bf74de271cb63e             2852 main/binary-arm64/Packages.xz
+SHA512:
+ 93114710edeefd713fb6f54890677cad73dd93a3d4e30f423338dc14fce4f4f1b3fb86414a10c9effe7d9fd845e70ff4358adbaa33ab40803322b3fe974d6d5e             9927 main/binary-amd64/Packages
+ 87a74b4d5f33a2b316d653ca51acde5d4af53f96d3ff368347b2eee42ddff8ec10b5068ad427f9d3320547f58a6af080686ce7d8fcfcf275c583c7d4facf1314             2898 main/binary-amd64/Packages.gz
+ 5eaca375dabcec65b198fb167d5e24f0a3c987fdec73712d0bf68e19b6f5c954abd3051420fc52ccc8f6a9d10c2589f81bec061a0bb7445575c972972a50e7f7             2856 main/binary-amd64/Packages.xz
+ bfa66bd28b1cd8ec770229be160b5577ce7c2c731437f17a51302fc4c7ec6310c86f3da44dc0a3533ac284b5c35fbb26a315f36852826b0982ac7b769bca0dc2             9927 main/binary-arm64/Packages
+ 1931d803f94ecef1e36d1d98e1975304212e123936236382cefc2f0e86dcda6f7009960df03432cb2279557faaedd0ac5cc66aeb432039c1427d027eea1fa9f3             2895 main/binary-arm64/Packages.gz
+ 43cb14d0454fe9781c652a85ca4221aecf98d0abefb45aac026c87e8ff2d2d7a9a2562c7696ffa884d1ed8077b25d673742e783549fa44df08f8692d2d6092f8             2852 main/binary-arm64/Packages.xz
