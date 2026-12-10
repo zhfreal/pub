@@ -29,8 +29,9 @@ Options:
   --dist <codename>      APT suite/codename (default: ${DIST})
   --deb-dir <dir>        Directory containing .deb files to add
   --gpg-key <key>        GPG key ID or fingerprint for signing metadata
-  --keep-versions <N>    Max versions to retain per package/arch (default: ${KEEP_VERSIONS})
-  --base-url <url>       Public base URL (default: ${BASE_URL})
+  --keep-versions <N>       Max versions to retain per package/arch (default: ${KEEP_VERSIONS})
+  --architectures <list>    Space-separated APT architectures (default: ${ARCHITECTURES})
+  --base-url <url>          Public base URL (default: ${BASE_URL})
   -h, --help             Show this help message
 
 Environment:
@@ -82,6 +83,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --keep-versions=*)
             KEEP_VERSIONS="${1#*=}"
+            shift
+            ;;
+        --architectures)
+            ARCHITECTURES="$2"
+            shift 2
+            ;;
+        --architectures=*)
+            ARCHITECTURES="${1#*=}"
             shift
             ;;
         --base-url)

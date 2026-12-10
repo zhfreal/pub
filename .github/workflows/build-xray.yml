@@ -1,0 +1,380 @@
+name: Build & Publish Xray-core (.deb) for Debian 12+ & Ubuntu 20.04+
+
+on:
+  schedule:
+    # Check zhfreal/Xray-core tags daily at 03:30 UTC
+    - cron: "30 3 * * *"
+  push:
+    tags:
+      - "xray-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "zhfreal/Xray-core tag (or 'auto' for latest)"
+        required: true
+        default: "auto"
+      revision:
+        description: "Debian package revision"
+        required: true
+        default: "1"
+      force_rebuild:
+        description: "Rebuild even if this version is already published on gh-pages and Releases"
+        type: boolean
+        required: true
+        default: true
+      publish_release:
+        description: "Create/update GitHub Release with .deb assets and signed SHA256SUMS"
+        type: boolean
+        required: true
+        default: true
+      publish_repo:
+        description: "Update signed GitHub Pages APT repository (stable)"
+        type: boolean
+        required: true
+        default: true
+
+concurrency:
+  group: xray-${{ github.event.inputs.tag || github.ref_name }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Detect Xray-core Tag & Check Status
+    runs-on: ubuntu-24.04
+    outputs:
+      should_build: ${{ steps.meta.outputs.should_build }}
+      tag: ${{ steps.meta.outputs.tag }}
+      deb_version: ${{ steps.meta.outputs.deb_version }}
+      revision: ${{ steps.meta.outputs.revision }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      publish_release: ${{ steps.meta.outputs.publish_release }}
+      publish_repo: ${{ steps.meta.outputs.publish_repo }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve Xray-core tag and idempotency check
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          XRAY_DEPLOY_KEY: ${{ secrets.XRAY_DEPLOY_KEY }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          IN_TAG: ${{ inputs.tag }}
+          IN_REVISION: ${{ inputs.revision }}
+          IN_FORCE_REBUILD: ${{ inputs.force_rebuild }}
+          IN_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          IN_PUBLISH_REPO: ${{ inputs.publish_repo }}
+        run: |
+          set -euo pipefail
+          if [ -z "${XRAY_DEPLOY_KEY}" ]; then
+            echo "Error: XRAY_DEPLOY_KEY secret is not configured" >&2
+            exit 1
+          fi
+
+          ssh_dir="$(mktemp -d)"
+          chmod 0700 "${ssh_dir}"
+          printf '%s\n' "${XRAY_DEPLOY_KEY}" > "${ssh_dir}/id_ed25519"
+          chmod 0600 "${ssh_dir}/id_ed25519"
+          export GIT_SSH_COMMAND="ssh -i ${ssh_dir}/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          trap 'rm -rf "${ssh_dir}"' EXIT
+
+          rev="${IN_REVISION:-1}"
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            req_tag="${IN_TAG}"
+            force_rebuild="${IN_FORCE_REBUILD}"
+            pub_rel="${IN_PUBLISH_RELEASE}"
+            pub_repo="${IN_PUBLISH_REPO}"
+          elif [ "${EVENT_NAME}" = "schedule" ]; then
+            req_tag="auto"
+            force_rebuild="false"
+            pub_rel="true"
+            pub_repo="true"
+          else
+            req_tag="${REF_NAME#xray-}"
+            force_rebuild="true"
+            pub_rel="true"
+            pub_repo="true"
+          fi
+
+          if [ -z "${req_tag}" ] || [ "${req_tag}" = "auto" ]; then
+            eval "$(./scripts/detect-latest-xray.sh --format env)"
+            tag="${XRAY_TAG}"
+          else
+            tag="${req_tag}"
+          fi
+
+          deb_ver="${tag#v}"
+          deb_ver="$(printf '%s' "${deb_ver}" | sed -E 's/-patch([0-9]+)/+patch\1/g')"
+          rel_tag="xray-${tag}"
+          if [ "${rev}" != "1" ]; then
+            rel_tag="xray-${tag}-r${rev}"
+          fi
+
+          should_build="true"
+          if [ "${force_rebuild}" != "true" ]; then
+            has_release="false"
+            if gh release view "${rel_tag}" -R "${GH_REPO}" >/dev/null 2>&1; then
+              has_release="true"
+            fi
+
+            has_apt="false"
+            if git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" gh-pages >/dev/null 2>&1; then
+              rm -rf _gh_pages_check
+              git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
+              all_present="true"
+              for arch in amd64 arm64 i386 armhf; do
+                pkg_file="_gh_pages_check/apt/dists/stable/main/binary-${arch}/Packages"
+                if [ ! -f "${pkg_file}" ] || ! awk -v ver="${deb_ver}-${rev}" 'BEGIN{RS=""; found=0} /(^|\n)Package: xray(\n|$)/ && ($0 ~ ("(^|\n)Version: " ver "(\n|$)")) {found=1; exit} END{exit !found}' "${pkg_file}"; then
+                  echo "Missing xray ${deb_ver}-${rev} in stable/${arch}"
+                  all_present="false"
+                  break
+                fi
+              done
+              if [ "${all_present}" = "true" ]; then
+                has_apt="true"
+              fi
+              rm -rf _gh_pages_check
+            fi
+
+            if [ "${has_release}" = "true" ] && [ "${has_apt}" = "true" ]; then
+              should_build="false"
+            fi
+          fi
+
+          {
+            echo "should_build=${should_build}"
+            echo "tag=${tag}"
+            echo "deb_version=${deb_ver}"
+            echo "revision=${rev}"
+            echo "release_tag=${rel_tag}"
+            echo "publish_release=${pub_rel}"
+            echo "publish_repo=${pub_repo}"
+          } >> "${GITHUB_OUTPUT}"
+
+          echo "Resolved: tag=${tag}, deb=${deb_ver}-${rev}, release_tag=${rel_tag}, should_build=${should_build}"
+
+  build:
+    name: Build Xray-core .deb (amd64, arm64, i386, armhf)
+    needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout pub repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go 1.27
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache: false
+
+      - name: Checkout private zhfreal/Xray-core (${{ needs.prepare.outputs.tag }})
+        env:
+          XRAY_DEPLOY_KEY: ${{ secrets.XRAY_DEPLOY_KEY }}
+          XRAY_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          ssh_dir="$(mktemp -d)"
+          chmod 0700 "${ssh_dir}"
+          printf '%s\n' "${XRAY_DEPLOY_KEY}" > "${ssh_dir}/id_ed25519"
+          chmod 0600 "${ssh_dir}/id_ed25519"
+          export GIT_SSH_COMMAND="ssh -i ${ssh_dir}/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          trap 'rm -rf "${ssh_dir}"' EXIT
+
+          git clone --depth 1 --branch "${XRAY_TAG}" git@github.com:zhfreal/Xray-core.git xray-src
+          git -C xray-src log -1 --oneline
+
+      - name: Build Xray-core Linux binaries & download geoip/geosite assets
+        run: |
+          ./scripts/build-xray-release.sh \
+            --src-dir xray-src \
+            --version "${{ needs.prepare.outputs.tag }}" \
+            --arch all \
+            --dist-dir dist-xray
+
+      - name: Build universal Xray-core .deb packages
+        run: |
+          ./scripts/build-xray-deb.sh \
+            --version "${{ needs.prepare.outputs.tag }}" \
+            --revision "${{ needs.prepare.outputs.revision }}" \
+            --arch all \
+            --bin-dir dist-xray \
+            --src-dir xray-src \
+            --out-dir dist-deb
+
+      - name: Upload Xray-core .deb artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xray-debs
+          path: dist-deb/*.deb
+          if-no-files-found: error
+
+  verify:
+    name: Verify Xray-core .deb on ${{ matrix.name }}
+    needs: [prepare, build]
+    if: needs.prepare.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian-12
+            image: debian:12
+          - name: debian-13
+            image: debian:13
+          - name: ubuntu-20.04
+            image: ubuntu:20.04
+          - name: ubuntu-24.04
+            image: ubuntu:24.04
+          - name: ubuntu-26.04
+            image: ubuntu:26.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Xray-core .deb packages
+        uses: actions/download-artifact@v4
+        with:
+          name: xray-debs
+          path: dist-deb
+
+      - name: Verify Xray-core package in ${{ matrix.image }}
+        run: |
+          ./scripts/verify-xray-deb.sh \
+            --image "${{ matrix.image }}" \
+            --deb-dir dist-deb \
+            --expected-version "${{ needs.prepare.outputs.deb_version }}-${{ needs.prepare.outputs.revision }}"
+
+  publish-release:
+    name: Publish Xray-core GitHub Release
+    needs: [prepare, build, verify]
+    if: needs.prepare.outputs.should_build == 'true' && needs.prepare.outputs.publish_release == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download Xray-core .deb packages
+        uses: actions/download-artifact@v4
+        with:
+          name: xray-debs
+          path: release-assets
+
+      - name: Generate SHA256SUMS.txt and GPG signature
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GPG_PRIVATE_KEY}" ]; then
+            echo "Error: GPG_PRIVATE_KEY secret is not configured" >&2
+            exit 1
+          fi
+          printf '%s\n' "${GPG_PRIVATE_KEY}" | gpg --batch --import
+          fpr="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          gpg --batch --yes --pinentry-mode loopback --armor --export "${fpr}" > release-assets/gpg.key
+          (
+            cd release-assets
+            sha256sum *.deb gpg.key > SHA256SUMS.txt
+          )
+          gpg --batch --yes --pinentry-mode loopback --local-user "${fpr}" --digest-algo SHA512 --armor --detach-sign \
+            -o release-assets/SHA256SUMS.txt.asc release-assets/SHA256SUMS.txt
+          ls -lh release-assets/
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+          TAG: ${{ needs.prepare.outputs.release_tag }}
+          XRAY_TAG: ${{ needs.prepare.outputs.tag }}
+          DEB_VER: ${{ needs.prepare.outputs.deb_version }}-${{ needs.prepare.outputs.revision }}
+        run: |
+          set -euo pipefail
+          notes="Xray-core \`${XRAY_TAG}\` (package version \`${DEB_VER}\`) universal Debian 12+ / Ubuntu 20.04+ \`.deb\` packages (\`amd64\`, \`arm64\`, \`i386\`, \`armhf\`) built from \`zhfreal/Xray-core\` with \`/usr/lib/Xray-core/\`, \`xray\` user/group, capabilities, \`systemd\` unit, and VLESS-TCP-REALITY sample config."
+          if gh release view "${TAG}" -R "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* -R "${GH_REPO}" --clobber
+          else
+            gh release create "${TAG}" release-assets/* \
+              -R "${GH_REPO}" \
+              --target "${TARGET_SHA}" \
+              --title "Xray-core ${XRAY_TAG} (.deb)" \
+              --notes "${notes}"
+          fi
+
+  publish-repo:
+    name: Update GitHub Pages APT Repository (Xray-core)
+    needs: [prepare, build, verify]
+    if: needs.prepare.outputs.should_build == 'true' && needs.prepare.outputs.publish_repo == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install APT repo tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev apt-utils gnupg xz-utils python3
+
+      - name: Download Xray-core .deb packages
+        uses: actions/download-artifact@v4
+        with:
+          name: xray-debs
+          path: dist-deb
+
+      - name: Update signed APT metadata & push gh-pages with retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          XRAY_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GPG_PRIVATE_KEY}" ]; then
+            echo "Error: GPG_PRIVATE_KEY secret is not configured" >&2
+            exit 1
+          fi
+          printf '%s\n' "${GPG_PRIVATE_KEY}" | gpg --batch --import
+          fpr="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          owner="${{ github.repository_owner }}"
+          repo_name="${{ github.event.repository.name }}"
+          base_url="https://${owner}.github.io/${repo_name}"
+          remote_url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+
+          for attempt in 1 2 3; do
+            rm -rf repo-site
+            if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+              git clone --depth 1 --branch gh-pages "${remote_url}" repo-site
+            else
+              mkdir -p repo-site
+              git -C repo-site init -b gh-pages
+            fi
+
+            ./scripts/update-apt-repo.sh \
+              --repo-dir repo-site \
+              --dist stable \
+              --architectures "amd64 arm64 i386 armhf" \
+              --deb-dir dist-deb \
+              --gpg-key "${fpr}" \
+              --base-url "${base_url}"
+
+            (
+              cd repo-site
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add -A
+              if git diff --cached --quiet; then
+                echo "No APT repository changes to commit."
+                exit 0
+              fi
+              git commit -m "chore(repo): update stable xray packages (${XRAY_TAG})"
+              git push "${remote_url}" HEAD:refs/heads/gh-pages
+            ) && break
+
+            echo "Push conflict on attempt ${attempt}; retrying..."
+            sleep 3
+            if [ "${attempt}" = "3" ]; then
+              echo "Failed to push gh-pages after 3 attempts" >&2
+              exit 1
+            fi
+          done

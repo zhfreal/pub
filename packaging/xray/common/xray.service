@@ -1,0 +1,22 @@
+[Unit]
+Description=Xray Service
+Documentation=https://github.com/xtls
+Wants=network-online.target
+After=network-online.target nss-lookup.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/xray
+User=xray
+Group=xray
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW
+NoNewPrivileges=true
+ExecStart=/usr/lib/Xray-core/xray run -config /etc/xray/config.json
+LimitNOFILE=65535
+Restart=on-failure
+RestartSec=3s
+RestartPreventExitStatus=23
+
+[Install]
+WantedBy=multi-user.target

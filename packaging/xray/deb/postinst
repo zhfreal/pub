@@ -1,0 +1,82 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        if ! getent group xray >/dev/null 2>&1; then
+            groupadd --system xray
+        fi
+        if ! getent passwd xray >/dev/null 2>&1; then
+            useradd --system \
+                --gid xray \
+                --home-dir /var/lib/xray \
+                --no-create-home \
+                --shell /usr/sbin/nologin \
+                --comment "Xray service user" \
+                xray
+        fi
+
+        install -d -m 0755 -o root -g xray /etc/xray
+        install -d -m 0750 -o xray -g xray /var/lib/xray /var/log/xray
+
+        if [ -f /etc/xray/config.json ]; then
+            chown root:xray /etc/xray/config.json
+            chmod 0640 /etc/xray/config.json
+        fi
+
+        for dat in /usr/lib/Xray-core/*.dat; do
+            [ -f "$dat" ] || continue
+            base="$(basename "$dat")"
+            if [ ! -e "/var/lib/xray/${base}" ]; then
+                install -m 0644 -o xray -g xray "$dat" "/var/lib/xray/${base}"
+            fi
+        done
+
+        if command -v setcap >/dev/null 2>&1; then
+            if ! setcap 'cap_net_bind_service,cap_net_admin,cap_net_raw=+ep' /usr/lib/Xray-core/xray; then
+                echo "Warning: Failed to set file capabilities on /usr/lib/Xray-core/xray (unsupported filesystem or unprivileged container)." >&2
+            fi
+        else
+            echo "Warning: setcap not found; /usr/lib/Xray-core/xray relies on systemd AmbientCapabilities." >&2
+        fi
+
+        if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+            systemctl daemon-reload || true
+            if [ -z "${2:-}" ]; then
+                systemctl enable xray.service || true
+            else
+                systemctl try-restart xray.service || true
+            fi
+        fi
+
+        cat <<'EOF'
+------------------------------------------------------------------------
+Xray-core installed!
+  - Service user   : xray (system account)
+  - Binary root    : /usr/lib/Xray-core/ (/usr/bin/xray symlink)
+  - Asset dir      : /var/lib/xray/
+  - Log dir        : /var/log/xray/
+  - Env defaults   : /etc/default/xray
+  - Config file    : /etc/xray/config.json (VLESS-TCP-REALITY sample)
+
+Next steps:
+  1. Generate a UUID and x25519 keypair:
+       xray uuid
+       xray x25519
+  2. Set `id` and `privateKey` (and serverNames/dest) in /etc/xray/config.json
+  3. Validate & start the service:
+       XRAY_LOCATION_ASSET=/var/lib/xray/ xray run -test -config /etc/xray/config.json
+       sudo systemctl start xray
+       sudo journalctl -u xray -f
+------------------------------------------------------------------------
+EOF
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+    *)
+        echo "postinst called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

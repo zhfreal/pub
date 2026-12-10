@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>zhfreal/pub Ubuntu APT Repository</title>
+  <title>zhfreal/pub Ubuntu &amp; Debian APT Repository</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -35,7 +35,7 @@
       line-height: 1.6;
     }
     main {
-      max-width: 860px;
+      max-width: 880px;
       margin: 0 auto;
     }
     .card {
@@ -69,12 +69,12 @@
 </head>
 <body>
   <main>
-    <h1>zhfreal/pub Ubuntu APT Repository</h1>
+    <h1>zhfreal/pub Debian &amp; Ubuntu APT Repository</h1>
     <p class="muted">
-      Signed APT repository for backported Ubuntu LTS packages built from
-      <a href="https://launchpad.net/ubuntu/+source/openssh/">Ubuntu Launchpad sources</a> via
+      Signed APT repository built and published via
       <a href="https://github.com/zhfreal/pub">zhfreal/pub</a>.
-      Supported architectures: <code>amd64</code>, <code>arm64</code>.
+      Provides universal packages for Debian 12+ / Ubuntu 20.04+ (<code>xray</code>, <code>polardns</code>)
+      and Ubuntu LTS backports (<code>openssh</code> for 24.04 &amp; 26.04).
     </p>
 
     <div class="card">
@@ -86,27 +86,37 @@
     </div>
 
     <div class="card">
-      <h2>2. Add APT Source &amp; Install OpenSSH</h2>
+      <h2>2. Universal Packages (Debian 12+ / Ubuntu 20.04+)</h2>
       <p>
-        Packages: <code>openssh-server</code>, <code>openssh-client</code>, <code>openssh-common</code>,
-        <code>openssh-sftp-server</code>, <code>ssh</code>, <code>ssh-askpass-gnome</code>, <code>openssh-tests</code>.
+        Supported architectures: <code>amd64</code>, <code>arm64</code>, <code>i386</code>, <code>armhf</code>.
       </p>
-      <h3>Ubuntu 26.04 LTS (Resolute Raccoon)</h3>
-      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt resolute main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub.list
+      <h3>Stable Suite (<code>xray</code>, <code>polardns</code>, <code>polardns-lean</code>)</h3>
+      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt stable main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-stable.list
 sudo apt-get update
-sudo apt-get install -y openssh-server openssh-client</code></pre>
-      <h3>Ubuntu 24.04 LTS (Noble Numbat)</h3>
-      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt noble main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub.list
+sudo apt-get install -y xray polardns   # or: polardns-lean</code></pre>
+      <h3>Testing Suite (<code>polardns-test</code>, <code>polardns-lean-test</code>)</h3>
+      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt testing main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-testing.list
+sudo apt-get update
+sudo apt-get install -y polardns-test   # or: polardns-lean-test</code></pre>
+    </div>
+
+    <div class="card">
+      <h2>3. OpenSSH Backports (Ubuntu 24.04 &amp; 26.04)</h2>
+      <p>
+        Supported architectures: <code>amd64</code>, <code>arm64</code>. Built from
+        <a href="https://launchpad.net/ubuntu/+source/openssh/">Ubuntu Launchpad</a>.
+      </p>
+      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt $(. /etc/os-release &amp;&amp; echo "$VERSION_CODENAME") main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-openssh.list
 sudo apt-get update
 sudo apt-get install -y openssh-server openssh-client</code></pre>
     </div>
 
     <div class="card">
-      <h2>Automated Updates &amp; GitHub Releases</h2>
+      <h2>Automated Release Tracking &amp; GitHub Releases</h2>
       <p>
-        A daily GitHub Actions job checks <a href="https://launchpad.net/ubuntu/+source/openssh/">Launchpad</a>
-        for new <code>openssh</code> releases, builds and container-tests <code>amd64</code> and <code>arm64</code>
-        <code>.deb</code> packages for Ubuntu 24.04 and 26.04, and publishes signed assets to
+        Daily GitHub Actions schedules monitor Launchpad (<code>openssh</code>),
+        <a href="https://github.com/zhfreal/polardns">zhfreal/polardns</a> (stable &amp; prerelease), and
+        <code>zhfreal/Xray-core</code>, building, container-testing, signing, and publishing updates to
         <a href="https://github.com/zhfreal/pub/releases">GitHub Releases</a> and this APT repository.
       </p>
     </div>

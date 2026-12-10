@@ -1,0 +1,18 @@
+/var/log/xray/*.log
+{
+        su xray xray
+        rotate 7
+        daily
+        missingok
+        notifempty
+        delaycompress
+        compress
+        create 0640 xray xray
+        postrotate
+                if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+                        if systemctl is-active --quiet xray.service; then
+                                systemctl restart xray.service >/dev/null 2>&1 || true
+                        fi
+                fi
+        endscript
+}

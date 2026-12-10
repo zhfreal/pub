@@ -1,12 +1,29 @@
 # MyPublicAssets (`zhfreal/pub`)
 
-Public signed APT repository and package builds for Ubuntu **24.04 LTS (`noble`)** and **26.04 LTS (`resolute`)** on `amd64` and `arm64`, backported from [Ubuntu Launchpad `openssh`](https://launchpad.net/ubuntu/+source/openssh/).
+Public GPG-signed APT repository and automated `.deb` build pipelines for:
 
-## Install OpenSSH on Ubuntu 24.04 (`noble`) or 26.04 (`resolute`)
+1. **Xray-core (`xray`)** — Debian 12+ / Ubuntu 20.04+ (`amd64`, `arm64`, `i386`, `armhf`) from `zhfreal/Xray-core` (`stable` suite).
+   - Binary & `*.dat` assets installed under `/usr/lib/Xray-core/` (`/usr/bin/xray` symlink), `/var/lib/xray/`, `/var/log/xray/`, `/etc/default/xray`, `/etc/logrotate.d/xray`, `/etc/xray/config.json` (VLESS-TCP-REALITY sample), dedicated `xray:xray` system user/group, file capabilities (`cap_net_bind_service,cap_net_admin,cap_net_raw=+ep`), and `xray.service` systemd unit.
+2. **PolarDNS (`polardns`, `polardns-lean`, `polardns-test`, `polardns-lean-test`)** — Debian 12+ / Ubuntu 20.04+ (`amd64`, `arm64`, and `i386`/`armhf` from `1.24.0+`) from `zhfreal/polardns` (`stable` & `testing` suites).
+3. **OpenSSH (`openssh-server`, `openssh-client`, etc.)** — Ubuntu 24.04 (`noble`) & 26.04 (`resolute`) backports (`amd64`, `arm64`) from [Ubuntu Launchpad `openssh`](https://launchpad.net/ubuntu/+source/openssh/).
+
+## Quick APT Setup
 
 ```bash
 curl -fsSL https://zhfreal.github.io/pub/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/zhfreal-pub-archive-keyring.gpg
-echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt $(. /etc/os-release && echo "$VERSION_CODENAME") main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub.list
+
+# Universal Debian 12+ / Ubuntu 20.04+ packages (Xray-core & PolarDNS stable)
+echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt stable main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-stable.list
+sudo apt-get update
+sudo apt-get install -y xray polardns
+
+# PolarDNS testing prereleases
+echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt testing main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-testing.list
+sudo apt-get update
+sudo apt-get install -y polardns-test
+
+# OpenSSH backports on Ubuntu 24.04 (noble) or 26.04 (resolute)
+echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt $(. /etc/os-release && echo "$VERSION_CODENAME") main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-openssh.list
 sudo apt-get update
 sudo apt-get install -y openssh-server openssh-client
 ```
@@ -15,20 +32,9 @@ sudo apt-get install -y openssh-server openssh-client
 - **GitHub Releases**: https://github.com/zhfreal/pub/releases
 - **Repository Index**: https://zhfreal.github.io/pub/
 
-## Automated Launchpad Tracking
+## Automated Upstream Release Tracking
 
-GitHub Actions (`.github/workflows/build-openssh.yml`) runs daily at `03:00 UTC` via `scripts/detect-latest-openssh.sh` to detect newer `Published` OpenSSH source releases on Launchpad. When a new version is found (not yet published for `noble` and `resolute` on `amd64` and `arm64`), it automatically builds, verifies, signs, and publishes both the GitHub Release and the APT repository.
-
-## Local Build & Verification
-
-Requires Docker:
-
-```bash
-# Ubuntu 24.04 (noble)
-./scripts/build-openssh-deb.sh --image ubuntu:24.04 --dist noble --backport-suffix '~24.04.1' --out-dir ./dist-noble
-./scripts/verify-openssh-deb.sh --image ubuntu:24.04 --deb-dir ./dist-noble --expected-version '1:10.6p2-1ubuntu2~24.04.1'
-
-# Ubuntu 26.04 (resolute)
-./scripts/build-openssh-deb.sh --image ubuntu:26.04 --dist resolute --backport-suffix '~26.04.1' --out-dir ./dist-resolute
-./scripts/verify-openssh-deb.sh --image ubuntu:26.04 --deb-dir ./dist-resolute --expected-version '1:10.6p2-1ubuntu2~26.04.1'
-```
+Daily GitHub Actions schedules automatically detect new upstream releases, skip rebuilds when already published, and build, verify, sign, and publish updates:
+- `.github/workflows/build-openssh.yml` (`03:00 UTC` daily via `scripts/detect-latest-openssh.sh`)
+- `.github/workflows/build-polardns.yml` (`03:15 UTC` daily via `scripts/detect-latest-polardns.sh`)
+- `.github/workflows/build-xray.yml` (`03:30 UTC` daily via `scripts/detect-latest-xray.sh`)

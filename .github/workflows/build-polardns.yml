@@ -1,0 +1,580 @@
+name: Build & Publish PolarDNS (.deb) for Debian 12+ & Ubuntu 20.04+
+
+on:
+  schedule:
+    # Check zhfreal/polardns releases daily at 03:15 UTC
+    - cron: "15 3 * * *"
+  push:
+    tags:
+      - "polardns-*"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Release channel to check/build"
+        type: choice
+        required: true
+        default: "both"
+        options:
+          - both
+          - stable
+          - testing
+      tag:
+        description: "Specific PolarDNS tag (or 'auto' to detect latest releases)"
+        required: true
+        default: "auto"
+      force_rebuild:
+        description: "Rebuild even if packages are already published on gh-pages and Releases"
+        type: boolean
+        required: true
+        default: true
+      publish_release:
+        description: "Create/update GitHub Releases with .deb assets and signed SHA256SUMS"
+        type: boolean
+        required: true
+        default: true
+      publish_repo:
+        description: "Update signed GitHub Pages APT repository (stable & testing)"
+        type: boolean
+        required: true
+        default: true
+
+concurrency:
+  group: polardns-${{ github.event.inputs.channel || 'both' }}-${{ github.event.inputs.tag || github.ref_name }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Detect PolarDNS Releases & Check Status
+    runs-on: ubuntu-24.04
+    outputs:
+      has_work: ${{ steps.meta.outputs.has_work }}
+      build_stable: ${{ steps.meta.outputs.build_stable }}
+      build_testing: ${{ steps.meta.outputs.build_testing }}
+      stable_tag: ${{ steps.meta.outputs.stable_tag }}
+      stable_version: ${{ steps.meta.outputs.stable_version }}
+      stable_deb_version: ${{ steps.meta.outputs.stable_deb_version }}
+      stable_arches: ${{ steps.meta.outputs.stable_arches }}
+      testing_tag: ${{ steps.meta.outputs.testing_tag }}
+      testing_version: ${{ steps.meta.outputs.testing_version }}
+      testing_deb_version: ${{ steps.meta.outputs.testing_deb_version }}
+      testing_arches: ${{ steps.meta.outputs.testing_arches }}
+      build_matrix: ${{ steps.meta.outputs.build_matrix }}
+      channels_matrix: ${{ steps.meta.outputs.channels_matrix }}
+      publish_release: ${{ steps.meta.outputs.publish_release }}
+      publish_repo: ${{ steps.meta.outputs.publish_repo }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect PolarDNS releases and build matrix
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          IN_CHANNEL: ${{ inputs.channel }}
+          IN_TAG: ${{ inputs.tag }}
+          IN_FORCE_REBUILD: ${{ inputs.force_rebuild }}
+          IN_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          IN_PUBLISH_REPO: ${{ inputs.publish_repo }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            req_channel="${IN_CHANNEL}"
+            req_tag="${IN_TAG}"
+            force_rebuild="${IN_FORCE_REBUILD}"
+            pub_rel="${IN_PUBLISH_RELEASE}"
+            pub_repo="${IN_PUBLISH_REPO}"
+          elif [ "${EVENT_NAME}" = "schedule" ]; then
+            req_channel="both"
+            req_tag="auto"
+            force_rebuild="false"
+            pub_rel="true"
+            pub_repo="true"
+          else
+            # Tag push e.g. polardns-v1.23.2 or polardns-v1.24.0-rc.3
+            req_tag="${REF_NAME#polardns-}"
+            if [[ "${req_tag}" == *-* ]]; then
+              req_channel="testing"
+            else
+              req_channel="stable"
+            fi
+            force_rebuild="true"
+            pub_rel="true"
+            pub_repo="true"
+          fi
+
+          stable_tag=""
+          stable_ver=""
+          stable_deb=""
+          testing_tag=""
+          testing_ver=""
+          testing_deb=""
+
+          if [ -n "${req_tag}" ] && [ "${req_tag}" != "auto" ]; then
+            ver="${req_tag#v}"
+            deb_ver="${ver}"
+            if [[ "${deb_ver}" == *-* ]]; then
+              deb_ver="${deb_ver/-/\~}"
+              if [ "${req_channel}" = "both" ]; then req_channel="testing"; fi
+            else
+              if [ "${req_channel}" = "both" ]; then req_channel="stable"; fi
+            fi
+            if [ "${req_channel}" = "stable" ]; then
+              stable_tag="${req_tag}"
+              stable_ver="${ver}"
+              stable_deb="${deb_ver}"
+            else
+              testing_tag="${req_tag}"
+              testing_ver="${ver}"
+              testing_deb="${deb_ver}"
+            fi
+          else
+            eval "$(./scripts/detect-latest-polardns.sh --format env)"
+            if [ "${req_channel}" = "both" ] || [ "${req_channel}" = "stable" ]; then
+              stable_tag="${STABLE_TAG}"
+              stable_ver="${STABLE_VERSION}"
+              stable_deb="${STABLE_DEB_VERSION}"
+            fi
+            if [ "${req_channel}" = "both" ] || [ "${req_channel}" = "testing" ]; then
+              testing_tag="${TESTING_TAG}"
+              testing_ver="${TESTING_VERSION}"
+              testing_deb="${TESTING_DEB_VERSION}"
+            fi
+          fi
+
+          detect_arches() {
+            local tag="$1"
+            local rel_script
+            rel_script="$(curl -fsSL "https://raw.githubusercontent.com/zhfreal/polardns/${tag}/scripts/build-release.sh" || true)"
+            if grep -q "linux-x86-musl" <<<"${rel_script}" && grep -q "linux-armv7-musl" <<<"${rel_script}"; then
+              echo "amd64,arm64,i386,armhf"
+            else
+              echo "amd64,arm64"
+            fi
+          }
+
+          stable_arches=""
+          testing_arches=""
+          [ -n "${stable_tag}" ] && stable_arches="$(detect_arches "${stable_tag}")"
+          [ -n "${testing_tag}" ] && testing_arches="$(detect_arches "${testing_tag}")"
+
+          rm -rf _gh_pages_check
+          if [ "${force_rebuild}" != "true" ] && git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
+          fi
+
+          is_published() {
+            local ch="$1" tag="$2" deb_ver="$3" arches_csv="$4"
+            local full_pkg="polardns" lean_pkg="polardns-lean"
+            if [ "${ch}" = "testing" ]; then
+              full_pkg="polardns-test"
+              lean_pkg="polardns-lean-test"
+            fi
+            if ! gh release view "polardns-${tag}" -R "${GH_REPO}" >/dev/null 2>&1; then
+              return 1
+            fi
+            if [ ! -d _gh_pages_check ]; then
+              return 1
+            fi
+            local arch pkg_file p
+            IFS=',' read -r -a arch_list <<< "${arches_csv}"
+            for arch in "${arch_list[@]}"; do
+              pkg_file="_gh_pages_check/apt/dists/${ch}/main/binary-${arch}/Packages"
+              [ -f "${pkg_file}" ] || return 1
+              for p in "${full_pkg}" "${lean_pkg}"; do
+                awk -v pkg="${p}" -v ver="${deb_ver}-1" 'BEGIN{RS=""; found=0} ($0 ~ ("(^|\n)Package: " pkg "(\n|$)")) && ($0 ~ ("(^|\n)Version: " ver "(\n|$)")) {found=1; exit} END{exit !found}' "${pkg_file}" || return 1
+              done
+            done
+            return 0
+          }
+
+          build_stable="false"
+          build_testing="false"
+
+          if [ -n "${stable_tag}" ]; then
+            if [ "${force_rebuild}" = "true" ] || ! is_published "stable" "${stable_tag}" "${stable_deb}" "${stable_arches}"; then
+              build_stable="true"
+            fi
+          fi
+          if [ -n "${testing_tag}" ]; then
+            if [ "${force_rebuild}" = "true" ] || ! is_published "testing" "${testing_tag}" "${testing_deb}" "${testing_arches}"; then
+              build_testing="true"
+            fi
+          fi
+
+          rm -rf _gh_pages_check
+
+          has_work="false"
+          if [ "${build_stable}" = "true" ] || [ "${build_testing}" = "true" ]; then
+            has_work="true"
+          fi
+
+          matrix_json="$(python3 -c 'import json, sys; bs, st, sv, sa, bt, tt, tv, ta = sys.argv[1:9]; pm = {"amd64": "linux-amd64-musl", "arm64": "linux-arm64-musl", "i386": "linux-x86-musl", "armhf": "linux-armv7-musl"}; rows = ([{"channel": "stable", "tag": st, "version": sv, "preset": pm[a], "arch": a} for a in sa.split(",") if a] if bs == "true" else []) + ([{"channel": "testing", "tag": tt, "version": tv, "preset": pm[a], "arch": a} for a in ta.split(",") if a] if bt == "true" else []); chs = (["stable"] if bs == "true" else []) + (["testing"] if bt == "true" else []); print(json.dumps(rows)); print(json.dumps(chs))' "${build_stable}" "${stable_tag}" "${stable_ver}" "${stable_arches}" "${build_testing}" "${testing_tag}" "${testing_ver}" "${testing_arches}")"
+
+          build_matrix="$(printf '%s\n' "${matrix_json}" | sed -n '1p')"
+          channels_matrix="$(printf '%s\n' "${matrix_json}" | sed -n '2p')"
+
+          {
+            echo "has_work=${has_work}"
+            echo "build_stable=${build_stable}"
+            echo "build_testing=${build_testing}"
+            echo "stable_tag=${stable_tag}"
+            echo "stable_version=${stable_ver}"
+            echo "stable_deb_version=${stable_deb}"
+            echo "stable_arches=${stable_arches}"
+            echo "testing_tag=${testing_tag}"
+            echo "testing_version=${testing_ver}"
+            echo "testing_deb_version=${testing_deb}"
+            echo "testing_arches=${testing_arches}"
+            echo "build_matrix=${build_matrix}"
+            echo "channels_matrix=${channels_matrix}"
+            echo "publish_release=${pub_rel}"
+            echo "publish_repo=${pub_repo}"
+          } >> "${GITHUB_OUTPUT}"
+
+          echo "Resolved: has_work=${has_work}, stable=${build_stable}(${stable_tag}, ${stable_arches}), testing=${build_testing}(${testing_tag}, ${testing_arches})"
+
+  build-binaries:
+    name: Build PolarDNS (${{ matrix.channel }} / ${{ matrix.preset }})
+    needs: prepare
+    if: needs.prepare.outputs.has_work == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.prepare.outputs.build_matrix) }}
+    steps:
+      - name: Checkout pub repository
+        uses: actions/checkout@v4
+
+      - name: Checkout PolarDNS (${{ matrix.tag }})
+        uses: actions/checkout@v4
+        with:
+          repository: zhfreal/polardns
+          ref: ${{ matrix.tag }}
+          path: polardns-src
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends autoconf automake libtool pkg-config xz-utils zip curl ca-certificates
+
+      - name: Setup Zig 0.17.1
+        uses: ./.github/actions/setup-zig
+        with:
+          version: "0.17.1"
+
+      - name: Cache embedded static crypto & QUIC libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            polardns-src/c/wolfssl-embedded*
+            polardns-src/c/ngtcp2-embedded*
+            polardns-src/c/nghttp3-embedded*
+          key: polardns-deps-${{ runner.os }}-${{ matrix.preset }}-wolfssl-v5.9.1-ngtcp2-v1.16.0-nghttp3-v1.12.0-zig-0.17.1
+
+      - name: Build Full and Lean binaries
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/dist-bin"
+          cd polardns-src
+          ./scripts/build-release.sh \
+            --variant both \
+            --version "${{ matrix.version }}" \
+            --no-archive \
+            --no-checksum \
+            --dist-dir "${GITHUB_WORKSPACE}/dist-bin" \
+            "${{ matrix.preset }}"
+
+      - name: Upload built binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: polardns-bin-${{ matrix.channel }}-${{ matrix.preset }}
+          path: dist-bin/polardns*
+          if-no-files-found: error
+
+  build-packages:
+    name: Build PolarDNS .deb (${{ matrix.channel }})
+    needs: [prepare, build-binaries]
+    if: needs.prepare.outputs.has_work == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ fromJson(needs.prepare.outputs.channels_matrix) }}
+    steps:
+      - name: Checkout pub repository
+        uses: actions/checkout@v4
+
+      - name: Checkout PolarDNS source for docs/examples
+        uses: actions/checkout@v4
+        with:
+          repository: zhfreal/polardns
+          ref: ${{ matrix.channel == 'stable' && needs.prepare.outputs.stable_tag || needs.prepare.outputs.testing_tag }}
+          path: polardns-src
+
+      - name: Install packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev file
+
+      - name: Download built binaries for ${{ matrix.channel }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: polardns-bin-${{ matrix.channel }}-*
+          path: dist-bin
+          merge-multiple: true
+
+      - name: Build universal .deb packages
+        env:
+          VER: ${{ matrix.channel == 'stable' && needs.prepare.outputs.stable_version || needs.prepare.outputs.testing_version }}
+          ARCHES: ${{ matrix.channel == 'stable' && needs.prepare.outputs.stable_arches || needs.prepare.outputs.testing_arches }}
+        run: |
+          chmod +x dist-bin/*
+          ./scripts/build-polardns-deb.sh \
+            --src-dir polardns-src \
+            --version "${VER}" \
+            --channel "${{ matrix.channel }}" \
+            --variant all \
+            --arch "${ARCHES}" \
+            --bin-dir dist-bin \
+            --out-dir dist-deb
+
+      - name: Upload PolarDNS .deb packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: polardns-deb-${{ matrix.channel }}
+          path: dist-deb/*.deb
+          if-no-files-found: error
+
+  verify-packages:
+    name: Verify PolarDNS .deb on ${{ matrix.name }}
+    needs: [prepare, build-packages]
+    if: needs.prepare.outputs.has_work == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian-12
+            image: debian:12
+          - name: debian-13
+            image: debian:13
+          - name: ubuntu-20.04
+            image: ubuntu:20.04
+          - name: ubuntu-24.04
+            image: ubuntu:24.04
+          - name: ubuntu-26.04
+            image: ubuntu:26.04
+    steps:
+      - name: Download built PolarDNS .deb packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: polardns-deb-*
+          path: pkg
+          merge-multiple: true
+
+      - name: Test PolarDNS install, user, config, systemd unit & capabilities in ${{ matrix.image }}
+        env:
+          BUILD_STABLE: ${{ needs.prepare.outputs.build_stable }}
+          BUILD_TESTING: ${{ needs.prepare.outputs.build_testing }}
+        run: |
+          set -euo pipefail
+          verify_channel() {
+            local full_pkg="$1" lean_pkg="$2"
+            docker run --rm --cap-add=SETFCAP --cap-add=NET_ADMIN --cap-add=NET_RAW \
+              -e FULL_PKG="${full_pkg}" -e LEAN_PKG="${lean_pkg}" \
+              -v "${PWD}/pkg:/pkg:ro" "${{ matrix.image }}" bash -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends /pkg/"${FULL_PKG}"_*_amd64.deb
+              id polardns
+              getent passwd polardns | grep -E "/usr/sbin/nologin|/bin/false"
+              test -f /usr/lib/systemd/system/polardns.service
+              grep -q "User=polardns" /usr/lib/systemd/system/polardns.service
+              grep -q "CAP_NET_BIND_SERVICE CAP_NET_ADMIN CAP_NET_RAW" /usr/lib/systemd/system/polardns.service
+              test "$(stat -c "%a %G" /etc/polardns/config.toml)" = "640 polardns"
+              getcap /usr/bin/polardns | grep -q "cap_net_bind_service"
+              getcap /usr/bin/polardns | grep -q "cap_net_admin"
+              getcap /usr/bin/polardns | grep -q "cap_net_raw"
+              /usr/bin/polardns --version
+              timeout 2 /usr/bin/polardns --config /etc/polardns/config.toml || [ $? -eq 124 ]
+
+              echo "# keep-user-config" >> /etc/polardns/config.toml
+              apt-get install -y --no-install-recommends /pkg/"${LEAN_PKG}"_*_amd64.deb
+              grep -q "# keep-user-config" /etc/polardns/config.toml
+              /usr/bin/polardns --version | grep -q "features: tls,toml,wolfssl"
+              apt-get purge -y "${LEAN_PKG}"
+            '
+          }
+
+          if [ "${BUILD_STABLE}" = "true" ]; then
+            verify_channel "polardns" "polardns-lean"
+          fi
+          if [ "${BUILD_TESTING}" = "true" ]; then
+            verify_channel "polardns-test" "polardns-lean-test"
+          fi
+
+  publish-release:
+    name: Publish PolarDNS GitHub Release (${{ matrix.channel }})
+    needs: [prepare, build-packages, verify-packages]
+    if: needs.prepare.outputs.has_work == 'true' && needs.prepare.outputs.publish_release == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ fromJson(needs.prepare.outputs.channels_matrix) }}
+    steps:
+      - name: Download .deb packages for ${{ matrix.channel }}
+        uses: actions/download-artifact@v4
+        with:
+          name: polardns-deb-${{ matrix.channel }}
+          path: release-assets
+
+      - name: Generate SHA256SUMS.txt and GPG signature
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GPG_PRIVATE_KEY}" ]; then
+            echo "Error: GPG_PRIVATE_KEY secret is not configured" >&2
+            exit 1
+          fi
+          printf '%s\n' "${GPG_PRIVATE_KEY}" | gpg --batch --import
+          fpr="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          gpg --batch --yes --pinentry-mode loopback --armor --export "${fpr}" > release-assets/gpg.key
+          (
+            cd release-assets
+            sha256sum *.deb gpg.key > SHA256SUMS.txt
+          )
+          gpg --batch --yes --pinentry-mode loopback --local-user "${fpr}" --digest-algo SHA512 --armor --detach-sign \
+            -o release-assets/SHA256SUMS.txt.asc release-assets/SHA256SUMS.txt
+          ls -lh release-assets/
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+          POLAR_TAG: ${{ matrix.channel == 'stable' && needs.prepare.outputs.stable_tag || needs.prepare.outputs.testing_tag }}
+          CHANNEL: ${{ matrix.channel }}
+        run: |
+          set -euo pipefail
+          rel_tag="polardns-${POLAR_TAG}"
+          notes="PolarDNS \`${POLAR_TAG}\` (${CHANNEL} channel) universal Debian 12+ / Ubuntu 20.04+ \`.deb\` packages built from \`zhfreal/polardns\` and verified across Debian 12/13 and Ubuntu 20.04/24.04/26.04."
+          prerelease_flag=""
+          if [ "${CHANNEL}" = "testing" ]; then
+            prerelease_flag="--prerelease"
+          fi
+          if gh release view "${rel_tag}" -R "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "${rel_tag}" release-assets/* -R "${GH_REPO}" --clobber
+          else
+            gh release create "${rel_tag}" release-assets/* \
+              -R "${GH_REPO}" \
+              --target "${TARGET_SHA}" \
+              ${prerelease_flag} \
+              --title "PolarDNS ${POLAR_TAG} (.deb)" \
+              --notes "${notes}"
+          fi
+
+  publish-repo:
+    name: Update GitHub Pages APT Repository (PolarDNS)
+    needs: [prepare, build-packages, verify-packages]
+    if: needs.prepare.outputs.has_work == 'true' && needs.prepare.outputs.publish_repo == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install APT repo tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev apt-utils gnupg xz-utils python3
+
+      - name: Download stable .deb packages
+        if: needs.prepare.outputs.build_stable == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: polardns-deb-stable
+          path: dist-deb-stable
+
+      - name: Download testing .deb packages
+        if: needs.prepare.outputs.build_testing == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: polardns-deb-testing
+          path: dist-deb-testing
+
+      - name: Update signed APT metadata & push gh-pages with retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          BUILD_STABLE: ${{ needs.prepare.outputs.build_stable }}
+          BUILD_TESTING: ${{ needs.prepare.outputs.build_testing }}
+          STABLE_TAG: ${{ needs.prepare.outputs.stable_tag }}
+          TESTING_TAG: ${{ needs.prepare.outputs.testing_tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GPG_PRIVATE_KEY}" ]; then
+            echo "Error: GPG_PRIVATE_KEY secret is not configured" >&2
+            exit 1
+          fi
+          printf '%s\n' "${GPG_PRIVATE_KEY}" | gpg --batch --import
+          fpr="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          owner="${{ github.repository_owner }}"
+          repo_name="${{ github.event.repository.name }}"
+          base_url="https://${owner}.github.io/${repo_name}"
+          remote_url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+
+          for attempt in 1 2 3; do
+            rm -rf repo-site
+            if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+              git clone --depth 1 --branch gh-pages "${remote_url}" repo-site
+            else
+              mkdir -p repo-site
+              git -C repo-site init -b gh-pages
+            fi
+
+            if [ "${BUILD_STABLE}" = "true" ]; then
+              ./scripts/update-apt-repo.sh \
+                --repo-dir repo-site \
+                --dist stable \
+                --architectures "amd64 arm64 i386 armhf" \
+                --deb-dir dist-deb-stable \
+                --gpg-key "${fpr}" \
+                --base-url "${base_url}"
+            fi
+            if [ "${BUILD_TESTING}" = "true" ]; then
+              ./scripts/update-apt-repo.sh \
+                --repo-dir repo-site \
+                --dist testing \
+                --architectures "amd64 arm64 i386 armhf" \
+                --deb-dir dist-deb-testing \
+                --gpg-key "${fpr}" \
+                --base-url "${base_url}"
+            fi
+
+            (
+              cd repo-site
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add -A
+              if git diff --cached --quiet; then
+                echo "No APT repository changes to commit."
+                exit 0
+              fi
+              git commit -m "chore(repo): update polardns packages (stable=${STABLE_TAG:-skip}, testing=${TESTING_TAG:-skip})"
+              git push "${remote_url}" HEAD:refs/heads/gh-pages
+            ) && break
+
+            echo "Push conflict on attempt ${attempt}; retrying..."
+            sleep 3
+            if [ "${attempt}" = "3" ]; then
+              echo "Failed to push gh-pages after 3 attempts" >&2
+              exit 1
+            fi
+          done
