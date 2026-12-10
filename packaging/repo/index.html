@@ -71,33 +71,43 @@
   <main>
     <h1>zhfreal/pub Ubuntu APT Repository</h1>
     <p class="muted">
-      Signed APT repository for backported Ubuntu 26.04 (<code>resolute</code>) packages built from
+      Signed APT repository for backported Ubuntu LTS packages built from
       <a href="https://launchpad.net/ubuntu/+source/openssh/">Ubuntu Launchpad sources</a> via
       <a href="https://github.com/zhfreal/pub">zhfreal/pub</a>.
+      Supported architectures: <code>amd64</code>, <code>arm64</code>.
     </p>
 
     <div class="card">
-      <h2>Ubuntu 26.04 LTS (Resolute Raccoon)</h2>
-      <p>
-        Supported architectures: <code>amd64</code>, <code>arm64</code>.<br>
-        Packages: <code>openssh-server</code>, <code>openssh-client</code>, <code>openssh-common</code>,
-        <code>openssh-sftp-server</code>, <code>ssh</code>, <code>ssh-askpass-gnome</code>, <code>openssh-tests</code> (<code>1:10.6p2-1ubuntu2~26.04.1</code>).
-      </p>
-      <h3>Add Repository &amp; Install</h3>
-      <pre><code>curl -fsSL https://zhfreal.github.io/pub/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/zhfreal-pub-archive-keyring.gpg
-echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt resolute main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub.list
-sudo apt-get update
-sudo apt-get install -y openssh-server openssh-client</code></pre>
+      <h2>1. Import Signing Key</h2>
+      <pre><code>curl -fsSL https://zhfreal.github.io/pub/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/zhfreal-pub-archive-keyring.gpg</code></pre>
       <p>
         Signing Key Fingerprint: <code>7413 D588 3D97 79FA 6324  7653 4F68 4EF7 510D 1CC5</code>
       </p>
     </div>
 
     <div class="card">
-      <h2>GitHub Releases</h2>
+      <h2>2. Add APT Source &amp; Install OpenSSH</h2>
       <p>
-        Standalone <code>.deb</code> packages, <code>SHA256SUMS.txt</code>, and GPG signatures (<code>SHA256SUMS.txt.asc</code>) are also published on
-        <a href="https://github.com/zhfreal/pub/releases">GitHub Releases</a>.
+        Packages: <code>openssh-server</code>, <code>openssh-client</code>, <code>openssh-common</code>,
+        <code>openssh-sftp-server</code>, <code>ssh</code>, <code>ssh-askpass-gnome</code>, <code>openssh-tests</code>.
+      </p>
+      <h3>Ubuntu 26.04 LTS (Resolute Raccoon)</h3>
+      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt resolute main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub.list
+sudo apt-get update
+sudo apt-get install -y openssh-server openssh-client</code></pre>
+      <h3>Ubuntu 24.04 LTS (Noble Numbat)</h3>
+      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt noble main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub.list
+sudo apt-get update
+sudo apt-get install -y openssh-server openssh-client</code></pre>
+    </div>
+
+    <div class="card">
+      <h2>Automated Updates &amp; GitHub Releases</h2>
+      <p>
+        A daily GitHub Actions job checks <a href="https://launchpad.net/ubuntu/+source/openssh/">Launchpad</a>
+        for new <code>openssh</code> releases, builds and container-tests <code>amd64</code> and <code>arm64</code>
+        <code>.deb</code> packages for Ubuntu 24.04 and 26.04, and publishes signed assets to
+        <a href="https://github.com/zhfreal/pub/releases">GitHub Releases</a> and this APT repository.
       </p>
     </div>
   </main>

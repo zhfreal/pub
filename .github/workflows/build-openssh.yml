@@ -1,23 +1,27 @@
-name: Build & Publish OpenSSH 10.6p2 (.deb) for Ubuntu 26.04
+name: Build & Publish OpenSSH (.deb) for Ubuntu 24.04 & 26.04
 
 on:
+  schedule:
+    # Check Launchpad daily at 03:00 UTC for new OpenSSH releases
+    - cron: "0 3 * * *"
   push:
     tags:
       - "openssh-*"
   workflow_dispatch:
     inputs:
       source_version:
-        description: "Launchpad openssh source version"
+        description: "Launchpad openssh source version (or 'auto' for latest)"
         required: true
-        default: "1:10.6p2-1ubuntu2"
-      backport_suffix:
-        description: "Ubuntu 26.04 backport version suffix"
+        default: "auto"
+      revision:
+        description: "Backport package revision (produces ~24.04.<rev> and ~26.04.<rev>)"
         required: true
-        default: "~26.04.1"
-      release_tag:
-        description: "GitHub Release tag (for workflow_dispatch)"
+        default: "1"
+      force_rebuild:
+        description: "Rebuild even if this version is already published for noble & resolute"
+        type: boolean
         required: true
-        default: "openssh-10.6p2-1ubuntu2-resolute.1"
+        default: true
       publish_release:
         description: "Create/update GitHub Release with .deb assets and signed SHA256SUMS"
         type: boolean
@@ -30,7 +34,7 @@ on:
         default: true
 
 concurrency:
-  group: openssh-${{ github.event.inputs.release_tag || github.ref_name }}
+  group: openssh-${{ github.event.inputs.source_version || github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: false
 
 permissions:
@@ -38,95 +42,223 @@ permissions:
 
 jobs:
   prepare:
-    name: Prepare Build Metadata
+    name: Detect Launchpad Version & Check Status
     runs-on: ubuntu-24.04
     outputs:
       source_version: ${{ steps.meta.outputs.source_version }}
-      backport_suffix: ${{ steps.meta.outputs.backport_suffix }}
-      target_version: ${{ steps.meta.outputs.target_version }}
+      revision: ${{ steps.meta.outputs.revision }}
+      expected_upstream: ${{ steps.meta.outputs.expected_upstream }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
       publish_release: ${{ steps.meta.outputs.publish_release }}
       publish_repo: ${{ steps.meta.outputs.publish_repo }}
+      should_build: ${{ steps.meta.outputs.should_build }}
     steps:
-      - name: Resolve metadata
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve Launchpad source version and idempotency check
         id: meta
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           IN_SOURCE_VERSION: ${{ inputs.source_version }}
-          IN_BACKPORT_SUFFIX: ${{ inputs.backport_suffix }}
-          IN_RELEASE_TAG: ${{ inputs.release_tag }}
+          IN_REVISION: ${{ inputs.revision }}
+          IN_FORCE_REBUILD: ${{ inputs.force_rebuild }}
           IN_PUBLISH_RELEASE: ${{ inputs.publish_release }}
           IN_PUBLISH_REPO: ${{ inputs.publish_repo }}
         run: |
           set -euo pipefail
+          rev="${IN_REVISION:-1}"
+
           if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
             src_ver="${IN_SOURCE_VERSION}"
-            bp_suf="${IN_BACKPORT_SUFFIX}"
-            rel_tag="${IN_RELEASE_TAG}"
+            force_rebuild="${IN_FORCE_REBUILD}"
             pub_rel="${IN_PUBLISH_RELEASE}"
             pub_repo="${IN_PUBLISH_REPO}"
+          elif [ "${EVENT_NAME}" = "schedule" ]; then
+            src_ver="auto"
+            force_rebuild="false"
+            pub_rel="true"
+            pub_repo="true"
           else
-            src_ver="1:10.6p2-1ubuntu2"
-            bp_suf="~26.04.1"
-            rel_tag="${REF_NAME}"
+            # Tag push (e.g. openssh-10.6p2-1ubuntu2 or openssh-latest)
+            if [ "${REF_NAME}" = "openssh-latest" ]; then
+              src_ver="auto"
+            else
+              tag_ver="${REF_NAME#openssh-}"
+              if [[ "${tag_ver}" != *:* ]]; then
+                src_ver="1:${tag_ver}"
+              else
+                src_ver="${tag_ver}"
+              fi
+            fi
+            force_rebuild="true"
             pub_rel="true"
             pub_repo="true"
           fi
 
-          target_ver="${src_ver}${bp_suf}"
+          if [ -z "${src_ver}" ] || [ "${src_ver}" = "auto" ]; then
+            src_ver="$(./scripts/detect-latest-openssh.sh --format version)"
+          fi
+
+          no_epoch_ver="${src_ver#*:}"
+          upstream_ver="${no_epoch_ver%%-*}"
+          expected_upstream="OpenSSH_${upstream_ver}"
+
+          if [ "${EVENT_NAME}" = "push" ]; then
+            rel_tag="${REF_NAME}"
+          elif [ "${rev}" = "1" ]; then
+            rel_tag="openssh-${no_epoch_ver}"
+          else
+            rel_tag="openssh-${no_epoch_ver}-r${rev}"
+          fi
+
+          noble_ver="${src_ver}~24.04.${rev}"
+          resolute_ver="${src_ver}~26.04.${rev}"
+
+          should_build="true"
+          if [ "${force_rebuild}" != "true" ]; then
+            has_release="false"
+            if gh release view "${rel_tag}" -R "${GH_REPO}" >/dev/null 2>&1; then
+              has_release="true"
+            fi
+
+            has_apt="false"
+            if git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" gh-pages >/dev/null 2>&1; then
+              rm -rf _gh_pages_check
+              git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
+              if python3 - _gh_pages_check "${noble_ver}" "${resolute_ver}" <<'PY'
+import os
+import sys
+
+root, noble_ver, resolute_ver = sys.argv[1], sys.argv[2], sys.argv[3]
+checks = [
+    ("noble", "amd64", noble_ver),
+    ("noble", "arm64", noble_ver),
+    ("resolute", "amd64", resolute_ver),
+    ("resolute", "arm64", resolute_ver),
+]
+
+for dist, arch, expected_ver in checks:
+    pkg_file = os.path.join(root, "apt", "dists", dist, "main", f"binary-{arch}", "Packages")
+    if not os.path.isfile(pkg_file):
+        print(f"Missing {pkg_file}")
+        sys.exit(1)
+    with open(pkg_file, "r", encoding="utf-8") as fh:
+        stanzas = fh.read().split("\n\n")
+    found = False
+    for st in stanzas:
+        lines = st.splitlines()
+        if "Package: openssh-server" in lines and f"Version: {expected_ver}" in lines:
+            found = True
+            break
+    if not found:
+        print(f"Missing openssh-server {expected_ver} in {dist}/{arch}")
+        sys.exit(1)
+print("All dists/arches already contain target openssh-server version.")
+PY
+              then
+                has_apt="true"
+              fi
+              rm -rf _gh_pages_check
+            fi
+
+            if [ "${has_release}" = "true" ] && [ "${has_apt}" = "true" ]; then
+              should_build="false"
+            fi
+          fi
+
           {
             echo "source_version=${src_ver}"
-            echo "backport_suffix=${bp_suf}"
-            echo "target_version=${target_ver}"
+            echo "revision=${rev}"
+            echo "expected_upstream=${expected_upstream}"
             echo "release_tag=${rel_tag}"
             echo "publish_release=${pub_rel}"
             echo "publish_repo=${pub_repo}"
+            echo "should_build=${should_build}"
           } >> "${GITHUB_OUTPUT}"
-          echo "Resolved: target_version=${target_ver}, release_tag=${rel_tag}"
+
+          echo "Resolved: source_version=${src_ver}, noble=${noble_ver}, resolute=${resolute_ver}, release_tag=${rel_tag}, should_build=${should_build}"
 
   build:
-    name: Build Ubuntu 26.04 .deb (${{ matrix.arch }})
+    name: Build ${{ matrix.dist }} .deb (${{ matrix.arch }})
     needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: amd64
+          - dist: noble
+            image: ubuntu:24.04
+            suffix_prefix: "~24.04."
+            arch: amd64
             runner: ubuntu-24.04
-          - arch: arm64
+          - dist: noble
+            image: ubuntu:24.04
+            suffix_prefix: "~24.04."
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - dist: resolute
+            image: ubuntu:26.04
+            suffix_prefix: "~26.04."
+            arch: amd64
+            runner: ubuntu-24.04
+          - dist: resolute
+            image: ubuntu:26.04
+            suffix_prefix: "~26.04."
+            arch: arm64
             runner: ubuntu-24.04-arm
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build OpenSSH .deb packages inside ubuntu:26.04
+      - name: Build OpenSSH .deb packages inside ${{ matrix.image }}
         run: |
           ./scripts/build-openssh-deb.sh \
+            --image "${{ matrix.image }}" \
+            --dist "${{ matrix.dist }}" \
             --version "${{ needs.prepare.outputs.source_version }}" \
-            --backport-suffix "${{ needs.prepare.outputs.backport_suffix }}" \
-            --dist resolute \
+            --backport-suffix "${{ matrix.suffix_prefix }}${{ needs.prepare.outputs.revision }}" \
             --out-dir dist-deb
 
       - name: Upload built .deb artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: debs-${{ matrix.arch }}
+          name: debs-${{ matrix.dist }}-${{ matrix.arch }}
           path: dist-deb/*.deb
           if-no-files-found: error
 
   verify:
-    name: Verify Ubuntu 26.04 .deb (${{ matrix.arch }})
+    name: Verify ${{ matrix.dist }} .deb (${{ matrix.arch }})
     needs: [prepare, build]
+    if: needs.prepare.outputs.should_build == 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: amd64
+          - dist: noble
+            image: ubuntu:24.04
+            suffix_prefix: "~24.04."
+            arch: amd64
             runner: ubuntu-24.04
-          - arch: arm64
+          - dist: noble
+            image: ubuntu:24.04
+            suffix_prefix: "~24.04."
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - dist: resolute
+            image: ubuntu:26.04
+            suffix_prefix: "~26.04."
+            arch: amd64
+            runner: ubuntu-24.04
+          - dist: resolute
+            image: ubuntu:26.04
+            suffix_prefix: "~26.04."
+            arch: arm64
             runner: ubuntu-24.04-arm
     steps:
       - name: Checkout repository
@@ -135,20 +267,21 @@ jobs:
       - name: Download built .deb artifacts
         uses: actions/download-artifact@v4
         with:
-          name: debs-${{ matrix.arch }}
+          name: debs-${{ matrix.dist }}-${{ matrix.arch }}
           path: dist-deb
 
       - name: Run fresh install, loopback SSH, and stock upgrade tests
         run: |
           ./scripts/verify-openssh-deb.sh \
+            --image "${{ matrix.image }}" \
             --deb-dir dist-deb \
-            --expected-version "${{ needs.prepare.outputs.target_version }}" \
-            --expected-upstream "OpenSSH_10.6p2"
+            --expected-version "${{ needs.prepare.outputs.source_version }}${{ matrix.suffix_prefix }}${{ needs.prepare.outputs.revision }}" \
+            --expected-upstream "${{ needs.prepare.outputs.expected_upstream }}"
 
   publish-release:
     name: Publish GitHub Release
     needs: [prepare, build, verify]
-    if: needs.prepare.outputs.publish_release == 'true'
+    if: needs.prepare.outputs.should_build == 'true' && needs.prepare.outputs.publish_release == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Download all .deb artifacts
@@ -184,24 +317,25 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TARGET_SHA: ${{ github.sha }}
           TAG: ${{ needs.prepare.outputs.release_tag }}
-          TARGET_VERSION: ${{ needs.prepare.outputs.target_version }}
+          SOURCE_VERSION: ${{ needs.prepare.outputs.source_version }}
+          REVISION: ${{ needs.prepare.outputs.revision }}
         run: |
           set -euo pipefail
-          notes="Backported OpenSSH \`${TARGET_VERSION}\` for Ubuntu 26.04 (\`resolute\`) on \`amd64\` and \`arm64\`, built from Ubuntu Launchpad sources and verified in clean \`ubuntu:26.04\` containers."
+          notes="Backported OpenSSH from Ubuntu Launchpad \`${SOURCE_VERSION}\` for Ubuntu 24.04 (\`noble\`: \`${SOURCE_VERSION}~24.04.${REVISION}\`) and Ubuntu 26.04 (\`resolute\`: \`${SOURCE_VERSION}~26.04.${REVISION}\`) on \`amd64\` and \`arm64\`, verified in clean \`ubuntu:24.04\` and \`ubuntu:26.04\` containers."
           if gh release view "${TAG}" -R "${GH_REPO}" >/dev/null 2>&1; then
             gh release upload "${TAG}" release-assets/* -R "${GH_REPO}" --clobber
           else
             gh release create "${TAG}" release-assets/* \
               -R "${GH_REPO}" \
               --target "${TARGET_SHA}" \
-              --title "OpenSSH ${TARGET_VERSION} (Ubuntu 26.04 resolute)" \
+              --title "OpenSSH ${SOURCE_VERSION} (Ubuntu 24.04 noble & 26.04 resolute)" \
               --notes "${notes}"
           fi
 
   publish-repo:
     name: Update GitHub Pages APT Repository
     needs: [prepare, build, verify]
-    if: needs.prepare.outputs.publish_repo == 'true'
+    if: needs.prepare.outputs.should_build == 'true' && needs.prepare.outputs.publish_repo == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -212,11 +346,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends dpkg-dev apt-utils gnupg xz-utils python3
 
-      - name: Download all .deb artifacts
+      - name: Download noble .deb artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: debs-*
-          path: dist-deb
+          pattern: debs-noble-*
+          path: dist-deb-noble
+          merge-multiple: true
+
+      - name: Download resolute .deb artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: debs-resolute-*
+          path: dist-deb-resolute
           merge-multiple: true
 
       - name: Fetch existing gh-pages branch if present
@@ -230,7 +371,7 @@ jobs:
             mkdir -p repo-site
           fi
 
-      - name: Update signed APT metadata
+      - name: Update signed APT metadata for noble & resolute
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
@@ -247,8 +388,15 @@ jobs:
 
           ./scripts/update-apt-repo.sh \
             --repo-dir repo-site \
+            --dist noble \
+            --deb-dir dist-deb-noble \
+            --gpg-key "${fpr}" \
+            --base-url "${base_url}"
+
+          ./scripts/update-apt-repo.sh \
+            --repo-dir repo-site \
             --dist resolute \
-            --deb-dir dist-deb \
+            --deb-dir dist-deb-resolute \
             --gpg-key "${fpr}" \
             --base-url "${base_url}"
 
@@ -263,5 +411,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "chore(repo): update resolute openssh packages (${{ needs.prepare.outputs.target_version }})"
+          git commit -m "chore(repo): update noble & resolute openssh packages (${{ needs.prepare.outputs.source_version }})"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/gh-pages

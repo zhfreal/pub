@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# OpenSSH .deb Verification Script for Ubuntu 26.04 (resolute)
+# OpenSSH .deb Verification Script for Ubuntu (24.04 noble / 26.04 resolute)
 #
 # Performs two isolated clean-container tests on built .deb packages:
 #   Test A: Fresh install of openssh-common/client/server/sftp-server/ssh,
-#           version checks (10.6p2), sshd -t config check, and a real loopback
+#           version checks, sshd -t config check, and a real loopback
 #           public-key SSH authentication + command execution test.
-#   Test B: Upgrade test from stock Ubuntu 26.04 openssh (1:10.2p1-*) to the
-#           newly built 1:10.6p2-1ubuntu2~26.04.1 packages.
+#   Test B: Upgrade test from stock Ubuntu openssh to the newly built packages.
 # ==============================================================================
 set -euo pipefail
 
@@ -102,6 +101,7 @@ run_fresh_test() {
     docker run --rm \
         -e EXPECTED_VERSION="${EXPECTED_VERSION}" \
         -e EXPECTED_UPSTREAM="${EXPECTED_UPSTREAM}" \
+        -e UBUNTU_IMAGE="${UBUNTU_IMAGE}" \
         -v "${DEB_DIR}:/debs:ro" \
         "${UBUNTU_IMAGE}" \
         bash -euo pipefail -c '
@@ -165,11 +165,12 @@ echo "Test A PASSED."
 
 run_upgrade_test() {
     echo "============================================================"
-    echo "Test B: Upgrade from stock Ubuntu 26.04 openssh in ${UBUNTU_IMAGE}"
+    echo "Test B: Upgrade from stock Ubuntu openssh in ${UBUNTU_IMAGE}"
     echo "============================================================"
     docker run --rm \
         -e EXPECTED_VERSION="${EXPECTED_VERSION}" \
         -e EXPECTED_UPSTREAM="${EXPECTED_UPSTREAM}" \
+        -e UBUNTU_IMAGE="${UBUNTU_IMAGE}" \
         -v "${DEB_DIR}:/debs:ro" \
         "${UBUNTU_IMAGE}" \
         bash -euo pipefail -c '
@@ -179,7 +180,7 @@ apt-get install -y --no-install-recommends openssh-server openssh-client
 
 old_server="$(dpkg-query -W -f="\${Version}" openssh-server)"
 old_client="$(dpkg-query -W -f="\${Version}" openssh-client)"
-echo "Stock Ubuntu 26.04 versions: openssh-server=${old_server}, openssh-client=${old_client}"
+echo "Stock ${UBUNTU_IMAGE} versions: openssh-server=${old_server}, openssh-client=${old_client}"
 dpkg --compare-versions "${old_server}" lt "${EXPECTED_VERSION}"
 dpkg --compare-versions "${old_client}" lt "${EXPECTED_VERSION}"
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# OpenSSH Backport .deb Builder for Ubuntu 26.04 (resolute)
+# OpenSSH Backport .deb Builder for Ubuntu (24.04 noble / 26.04 resolute)
 #
 # Fetches official Ubuntu Launchpad source packages from:
 #   https://launchpad.net/ubuntu/+source/openssh/
 # verifies SHA256 checksums from the .dsc, installs build dependencies inside
-# an Ubuntu 26.04 container, builds binary .deb packages as an unprivileged user
+# an Ubuntu container, builds binary .deb packages as an unprivileged user
 # (including OpenSSH's unit and compat tests), and exports *.deb files.
 # ==============================================================================
 set -euo pipefail
@@ -24,7 +24,7 @@ IN_CONTAINER=false
 
 show_help() {
     cat <<EOF
-OpenSSH Ubuntu 26.04 (.deb) Backport Builder
+OpenSSH Ubuntu (.deb) Backport Builder
 
 Usage: $(basename "$0") [OPTIONS]
 
@@ -35,7 +35,7 @@ Options:
   --image <docker-image>    Container image for host mode (default: ${UBUNTU_IMAGE})
   --out-dir <dir>           Output directory for built .deb files (default: ${OUT_DIR})
   --work-dir <dir>          Working directory inside container (default: temp dir)
-  --in-container            Run build directly in current environment (Ubuntu 26.04)
+  --in-container            Run build directly in current Ubuntu environment
   -h, --help                Show this help message
 EOF
     exit 0
@@ -114,7 +114,7 @@ if [ "${IN_CONTAINER}" = false ]; then
         exit 1
     fi
 
-    echo "===> Launching Ubuntu 26.04 build container (${UBUNTU_IMAGE})"
+    echo "===> Launching build container (${UBUNTU_IMAGE}, dist=${DIST})"
     exec docker run --rm \
         -e HOST_UID="$(id -u)" \
         -e HOST_GID="$(id -g)" \
@@ -325,7 +325,7 @@ echo "===> Adding backport changelog entry: ${TARGET_VERSION} (${DIST})"
         --newversion "${TARGET_VERSION}" \
         --distribution "${DIST}" \
         --force-distribution \
-        "Backport OpenSSH ${SOURCE_VERSION} from Ubuntu Launchpad for Ubuntu 26.04 (${DIST})."
+        "Backport OpenSSH ${SOURCE_VERSION} from Ubuntu Launchpad for Ubuntu (${DIST})."
 )
 
 if ! id -u builder >/dev/null 2>&1; then
