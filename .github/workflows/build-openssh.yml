@@ -181,15 +181,19 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
           TAG: ${{ needs.prepare.outputs.release_tag }}
           TARGET_VERSION: ${{ needs.prepare.outputs.target_version }}
         run: |
           set -euo pipefail
           notes="Backported OpenSSH \`${TARGET_VERSION}\` for Ubuntu 26.04 (\`resolute\`) on \`amd64\` and \`arm64\`, built from Ubuntu Launchpad sources and verified in clean \`ubuntu:26.04\` containers."
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" release-assets/* --clobber
+          if gh release view "${TAG}" -R "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* -R "${GH_REPO}" --clobber
           else
             gh release create "${TAG}" release-assets/* \
+              -R "${GH_REPO}" \
+              --target "${TARGET_SHA}" \
               --title "OpenSSH ${TARGET_VERSION} (Ubuntu 26.04 resolute)" \
               --notes "${notes}"
           fi
