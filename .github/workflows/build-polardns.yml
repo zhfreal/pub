@@ -187,7 +187,7 @@ jobs:
               pkg_file="_gh_pages_check/apt/dists/${ch}/main/binary-${arch}/Packages"
               [ -f "${pkg_file}" ] || return 1
               for p in "${full_pkg}" "${lean_pkg}"; do
-                awk -v pkg="${p}" -v ver="${deb_ver}-1" 'BEGIN{RS=""; found=0} ($0 ~ ("(^|\n)Package: " pkg "(\n|$)")) && ($0 ~ ("(^|\n)Version: " ver "(\n|$)")) {found=1; exit} END{exit !found}' "${pkg_file}" || return 1
+                awk -v pkg="${p}" -v ver="${deb_ver}-1" 'BEGIN{RS=""; found=0} index("\n" $0 "\n", "\nPackage: " pkg "\n") > 0 && index("\n" $0 "\n", "\nVersion: " ver "\n") > 0 {found=1; exit} END{exit !found}' "${pkg_file}" || return 1
               done
             done
             return 0

@@ -135,7 +135,7 @@ jobs:
                 expected_ver="${pair#*:}"
                 for arch in amd64 arm64; do
                   pkg_file="_gh_pages_check/apt/dists/${dist}/main/binary-${arch}/Packages"
-                  if [ ! -f "${pkg_file}" ] || ! awk -v ver="${expected_ver}" 'BEGIN{RS=""; found=0} /(^|\n)Package: openssh-server(\n|$)/ && ($0 ~ ("(^|\n)Version: " ver "(\n|$)")) {found=1; exit} END{exit !found}' "${pkg_file}"; then
+                  if [ ! -f "${pkg_file}" ] || ! awk -v ver="${expected_ver}" 'BEGIN{RS=""; found=0} index("\n" $0 "\n", "\nPackage: openssh-server\n") > 0 && index("\n" $0 "\n", "\nVersion: " ver "\n") > 0 {found=1; exit} END{exit !found}' "${pkg_file}"; then
                     echo "Missing openssh-server ${expected_ver} in ${dist}/${arch}"
                     all_present="false"
                     break 2
