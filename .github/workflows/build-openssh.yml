@@ -1,0 +1,263 @@
+name: Build & Publish OpenSSH 10.6p2 (.deb) for Ubuntu 26.04
+
+on:
+  push:
+    tags:
+      - "openssh-*"
+  workflow_dispatch:
+    inputs:
+      source_version:
+        description: "Launchpad openssh source version"
+        required: true
+        default: "1:10.6p2-1ubuntu2"
+      backport_suffix:
+        description: "Ubuntu 26.04 backport version suffix"
+        required: true
+        default: "~26.04.1"
+      release_tag:
+        description: "GitHub Release tag (for workflow_dispatch)"
+        required: true
+        default: "openssh-10.6p2-1ubuntu2-resolute.1"
+      publish_release:
+        description: "Create/update GitHub Release with .deb assets and signed SHA256SUMS"
+        type: boolean
+        required: true
+        default: true
+      publish_repo:
+        description: "Update signed GitHub Pages APT repository"
+        type: boolean
+        required: true
+        default: true
+
+concurrency:
+  group: openssh-${{ github.event.inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Prepare Build Metadata
+    runs-on: ubuntu-24.04
+    outputs:
+      source_version: ${{ steps.meta.outputs.source_version }}
+      backport_suffix: ${{ steps.meta.outputs.backport_suffix }}
+      target_version: ${{ steps.meta.outputs.target_version }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      publish_release: ${{ steps.meta.outputs.publish_release }}
+      publish_repo: ${{ steps.meta.outputs.publish_repo }}
+    steps:
+      - name: Resolve metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          IN_SOURCE_VERSION: ${{ inputs.source_version }}
+          IN_BACKPORT_SUFFIX: ${{ inputs.backport_suffix }}
+          IN_RELEASE_TAG: ${{ inputs.release_tag }}
+          IN_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          IN_PUBLISH_REPO: ${{ inputs.publish_repo }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            src_ver="${IN_SOURCE_VERSION}"
+            bp_suf="${IN_BACKPORT_SUFFIX}"
+            rel_tag="${IN_RELEASE_TAG}"
+            pub_rel="${IN_PUBLISH_RELEASE}"
+            pub_repo="${IN_PUBLISH_REPO}"
+          else
+            src_ver="1:10.6p2-1ubuntu2"
+            bp_suf="~26.04.1"
+            rel_tag="${REF_NAME}"
+            pub_rel="true"
+            pub_repo="true"
+          fi
+
+          target_ver="${src_ver}${bp_suf}"
+          {
+            echo "source_version=${src_ver}"
+            echo "backport_suffix=${bp_suf}"
+            echo "target_version=${target_ver}"
+            echo "release_tag=${rel_tag}"
+            echo "publish_release=${pub_rel}"
+            echo "publish_repo=${pub_repo}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Resolved: target_version=${target_ver}, release_tag=${rel_tag}"
+
+  build:
+    name: Build Ubuntu 26.04 .deb (${{ matrix.arch }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build OpenSSH .deb packages inside ubuntu:26.04
+        run: |
+          ./scripts/build-openssh-deb.sh \
+            --version "${{ needs.prepare.outputs.source_version }}" \
+            --backport-suffix "${{ needs.prepare.outputs.backport_suffix }}" \
+            --dist resolute \
+            --out-dir dist-deb
+
+      - name: Upload built .deb artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: debs-${{ matrix.arch }}
+          path: dist-deb/*.deb
+          if-no-files-found: error
+
+  verify:
+    name: Verify Ubuntu 26.04 .deb (${{ matrix.arch }})
+    needs: [prepare, build]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built .deb artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: debs-${{ matrix.arch }}
+          path: dist-deb
+
+      - name: Run fresh install, loopback SSH, and stock upgrade tests
+        run: |
+          ./scripts/verify-openssh-deb.sh \
+            --deb-dir dist-deb \
+            --expected-version "${{ needs.prepare.outputs.target_version }}" \
+            --expected-upstream "OpenSSH_10.6p2"
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [prepare, build, verify]
+    if: needs.prepare.outputs.publish_release == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all .deb artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: debs-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt and GPG signature
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GPG_PRIVATE_KEY}" ]; then
+            echo "Error: GPG_PRIVATE_KEY secret is not configured" >&2
+            exit 1
+          fi
+          printf '%s\n' "${GPG_PRIVATE_KEY}" | gpg --batch --import
+          fpr="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          gpg --batch --yes --pinentry-mode loopback --armor --export "${fpr}" > release-assets/gpg.key
+          (
+            cd release-assets
+            sha256sum *.deb gpg.key > SHA256SUMS.txt
+          )
+          gpg --batch --yes --pinentry-mode loopback --local-user "${fpr}" --digest-algo SHA512 --armor --detach-sign \
+            -o release-assets/SHA256SUMS.txt.asc release-assets/SHA256SUMS.txt
+          ls -lh release-assets/
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.release_tag }}
+          TARGET_VERSION: ${{ needs.prepare.outputs.target_version }}
+        run: |
+          set -euo pipefail
+          notes="Backported OpenSSH \`${TARGET_VERSION}\` for Ubuntu 26.04 (\`resolute\`) on \`amd64\` and \`arm64\`, built from Ubuntu Launchpad sources and verified in clean \`ubuntu:26.04\` containers."
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --clobber
+          else
+            gh release create "${TAG}" release-assets/* \
+              --title "OpenSSH ${TARGET_VERSION} (Ubuntu 26.04 resolute)" \
+              --notes "${notes}"
+          fi
+
+  publish-repo:
+    name: Update GitHub Pages APT Repository
+    needs: [prepare, build, verify]
+    if: needs.prepare.outputs.publish_repo == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install APT repo tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev apt-utils gnupg xz-utils python3
+
+      - name: Download all .deb artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: debs-*
+          path: dist-deb
+          merge-multiple: true
+
+      - name: Fetch existing gh-pages branch if present
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" repo-site
+          else
+            mkdir -p repo-site
+          fi
+
+      - name: Update signed APT metadata
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GPG_PRIVATE_KEY}" ]; then
+            echo "Error: GPG_PRIVATE_KEY secret is not configured" >&2
+            exit 1
+          fi
+          printf '%s\n' "${GPG_PRIVATE_KEY}" | gpg --batch --import
+          fpr="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          owner="${{ github.repository_owner }}"
+          repo_name="${{ github.event.repository.name }}"
+          base_url="https://${owner}.github.io/${repo_name}"
+
+          ./scripts/update-apt-repo.sh \
+            --repo-dir repo-site \
+            --dist resolute \
+            --deb-dir dist-deb \
+            --gpg-key "${fpr}" \
+            --base-url "${base_url}"
+
+      - name: Publish gh-pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd repo-site
+          rm -rf .git
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore(repo): update resolute openssh packages (${{ needs.prepare.outputs.target_version }})"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/gh-pages
