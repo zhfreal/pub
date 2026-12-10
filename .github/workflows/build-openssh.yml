@@ -130,35 +130,35 @@ jobs:
               rm -rf _gh_pages_check
               git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
               if python3 - _gh_pages_check "${noble_ver}" "${resolute_ver}" <<'PY'
-import os
-import sys
+              import os
+              import sys
 
-root, noble_ver, resolute_ver = sys.argv[1], sys.argv[2], sys.argv[3]
-checks = [
-    ("noble", "amd64", noble_ver),
-    ("noble", "arm64", noble_ver),
-    ("resolute", "amd64", resolute_ver),
-    ("resolute", "arm64", resolute_ver),
-]
+              root, noble_ver, resolute_ver = sys.argv[1], sys.argv[2], sys.argv[3]
+              checks = [
+                  ("noble", "amd64", noble_ver),
+                  ("noble", "arm64", noble_ver),
+                  ("resolute", "amd64", resolute_ver),
+                  ("resolute", "arm64", resolute_ver),
+              ]
 
-for dist, arch, expected_ver in checks:
-    pkg_file = os.path.join(root, "apt", "dists", dist, "main", f"binary-{arch}", "Packages")
-    if not os.path.isfile(pkg_file):
-        print(f"Missing {pkg_file}")
-        sys.exit(1)
-    with open(pkg_file, "r", encoding="utf-8") as fh:
-        stanzas = fh.read().split("\n\n")
-    found = False
-    for st in stanzas:
-        lines = st.splitlines()
-        if "Package: openssh-server" in lines and f"Version: {expected_ver}" in lines:
-            found = True
-            break
-    if not found:
-        print(f"Missing openssh-server {expected_ver} in {dist}/{arch}")
-        sys.exit(1)
-print("All dists/arches already contain target openssh-server version.")
-PY
+              for dist, arch, expected_ver in checks:
+                  pkg_file = os.path.join(root, "apt", "dists", dist, "main", f"binary-{arch}", "Packages")
+                  if not os.path.isfile(pkg_file):
+                      print(f"Missing {pkg_file}")
+                      sys.exit(1)
+                  with open(pkg_file, "r", encoding="utf-8") as fh:
+                      stanzas = fh.read().split("\n\n")
+                  found = False
+                  for st in stanzas:
+                      lines = st.splitlines()
+                      if "Package: openssh-server" in lines and f"Version: {expected_ver}" in lines:
+                          found = True
+                          break
+                  if not found:
+                      print(f"Missing openssh-server {expected_ver} in {dist}/{arch}")
+                      sys.exit(1)
+              print("All dists/arches already contain target openssh-server version.")
+              PY
               then
                 has_apt="true"
               fi
