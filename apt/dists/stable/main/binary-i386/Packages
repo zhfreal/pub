@@ -6,10 +6,10 @@ Installed-Size: 53928
 Depends: ca-certificates, libcap2-bin
 Recommends: systemd, logrotate
 Filename: pool/stable/main/x/xray/xray_26.11.9+patch10-1_i386.deb
-Size: 11812204
-MD5sum: 2d2b742945933ee33463e92d17671119
-SHA1: f5c3b24bd2fc4495bf4b75d83206d4782b250728
-SHA256: 07eac0a9d2c1067f37bf9a22e53e896daf680590a89e9257e6931f54788f64fc
+Size: 11818836
+MD5sum: e555386e3cf014c53fac729f736b0dc3
+SHA1: 6b8dc0e66b42819b03ebdff30e43bb13f1d34b38
+SHA256: c5a8de515c9f9104060fb39671900949bc6e8257414eb8359f41dac6c6194689
 Section: net
 Priority: optional
 Homepage: https://github.com/XTLS/Xray-core

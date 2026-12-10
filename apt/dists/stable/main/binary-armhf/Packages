@@ -6,10 +6,10 @@ Installed-Size: 54092
 Depends: ca-certificates, libcap2-bin
 Recommends: systemd, logrotate
 Filename: pool/stable/main/x/xray/xray_26.11.9+patch10-1_armhf.deb
-Size: 11174968
-MD5sum: de039e9a2e4c59f1b9543dc074ce5fe8
-SHA1: 896a576a9dded2699bd52eef10c1ab05326744ae
-SHA256: 4e8d967f4fbbbe43fba05ca43213f87556f10a5684a29df79e4a70485b4f0252
+Size: 11177244
+MD5sum: 0b102a51594828cd347260b6d93b5340
+SHA1: fde28ff2a53a96dd381632320c875b92f014c0be
+SHA256: beea7dffc7c26975fc15af1c06786dc496536110f70f7871b272cb995ebea03e
 Section: net
 Priority: optional
 Homepage: https://github.com/XTLS/Xray-core
