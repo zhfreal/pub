@@ -100,3 +100,28 @@ Description: Xray, Penetrates Everything (patched static build)
  CAP_NET_RAW, and ships a VLESS-TCP-REALITY sample configuration at
  /etc/xray/config.json.
 
+Package: xray
+Version: 26.11.9+patch13-1
+Architecture: i386
+Maintainer: zhfreal <zhfreal@users.noreply.github.com>
+Installed-Size: 53716
+Depends: ca-certificates, libcap2-bin
+Recommends: systemd, logrotate
+Filename: pool/stable/main/x/xray/xray_26.11.9+patch13-1_i386.deb
+Size: 11798320
+MD5sum: bd93d947ce7945c49518312b6676b088
+SHA1: 5c5d41af11df78a569c990d8ec363071785eb6a6
+SHA256: 245af66062c515851c866882bdc1fd22073698f8e6b312b1745da89d06fa184d
+Section: net
+Priority: optional
+Homepage: https://github.com/XTLS/Xray-core
+Description: Xray, Penetrates Everything (patched static build)
+ A platform for building proxies to bypass network restrictions, supporting
+ VLESS, REALITY, XTLS, VMess, Trojan, Shadowsocks, and mux transports.
+ .
+ Installs the Xray binary and geoip/geosite *.dat assets under
+ /usr/lib/Xray-core/ (with /usr/bin/xray symlink), runs as the dedicated
+ system user/group `xray`, grants CAP_NET_BIND_SERVICE, CAP_NET_ADMIN, and
+ CAP_NET_RAW, and ships a VLESS-TCP-REALITY sample configuration at
+ /etc/xray/config.json.
+
