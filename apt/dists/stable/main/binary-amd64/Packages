@@ -24,6 +24,32 @@ Description: High-performance rule-based DNS proxy and router (full static build
  DoQ, DoH3 (QUIC), TOML/YAML configuration, web-rules, ipset/nftables, and
  regex/keyword rule matching.
 
+Package: polardns
+Version: 1.24.0-1
+Architecture: amd64
+Maintainer: PolarDNS Maintainers <https://github.com/zhfreal/polardns>
+Installed-Size: 5600
+Depends: ca-certificates, libcap2-bin
+Recommends: systemd
+Conflicts: polardns-lean, polardns-test, polardns-lean-test
+Replaces: polardns-lean, polardns-test, polardns-lean-test
+Filename: pool/stable/main/p/polardns/polardns_1.24.0-1_amd64.deb
+Size: 1571460
+MD5sum: e6079ce758515796a9134ce3f6abba90
+SHA1: 7474a830a9277576cf442809c5f44fb3e218389e
+SHA256: 9b7e550a9c14ed3c4ef6ae571e5f671dce47c5d4961055d90bdd1f667ca4338d
+Section: net
+Priority: optional
+Homepage: https://github.com/zhfreal/polardns
+Description: High-performance rule-based DNS proxy and router (full static build)
+ PolarDNS is a modern, high-performance rule-based DNS proxy and router
+ supporting smart domain routing, encrypted DNS (DoT/DoH/DoQ/DoH3), local
+ caching, adblocking, and Linux firewall set integration.
+ .
+ This package provides the full-featured static musl build including DoT, DoH,
+ DoQ, DoH3 (QUIC), TOML/YAML configuration, web-rules, ipset/nftables, and
+ regex/keyword rule matching.
+
 Package: polardns-lean
 Version: 1.23.2-1
 Architecture: amd64
@@ -39,6 +65,32 @@ Size: 919696
 MD5sum: 67c876207cc1923176b1d67e3ecf93b0
 SHA1: ba836d11610aa31d1f4007d4be357f667930caba
 SHA256: 832f299da25236463939efce747e20a160790aa56c546451bf2730dd8a8e2ec2
+Section: net
+Priority: optional
+Homepage: https://github.com/zhfreal/polardns
+Description: High-performance rule-based DNS proxy and router (lean tls,toml,wolfssl)
+ PolarDNS is a modern, high-performance rule-based DNS proxy and router
+ supporting smart domain routing, encrypted DNS (DoT/DoH/DoQ/DoH3), local
+ caching, adblocking, and Linux firewall set integration.
+ .
+ This package provides the ultra-lean static musl build (features:
+ tls,toml,wolfssl) optimized for minimal disk and memory footprint.
+
+Package: polardns-lean
+Version: 1.24.0-1
+Architecture: amd64
+Maintainer: PolarDNS Maintainers <https://github.com/zhfreal/polardns>
+Installed-Size: 2836
+Depends: ca-certificates, libcap2-bin
+Recommends: systemd
+Conflicts: polardns, polardns-test, polardns-lean-test
+Replaces: polardns, polardns-test, polardns-lean-test
+Provides: polardns
+Filename: pool/stable/main/p/polardns-lean/polardns-lean_1.24.0-1_amd64.deb
+Size: 920036
+MD5sum: 9a435142fd2d884891afedb0bfc8d74a
+SHA1: 2ea313d946f993e95ec06f80a7666a07aca9efa0
+SHA256: 7133ebb23f0f445fbfcfa9e6827bb61ad10483c1e81da93ac0fb8c6547fe4c2f
 Section: net
 Priority: optional
 Homepage: https://github.com/zhfreal/polardns
