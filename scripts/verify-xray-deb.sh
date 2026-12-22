@@ -7,7 +7,7 @@
 #   - /usr/lib/Xray-core/ binary + 5 *.dat files + /usr/bin/xray symlink
 #   - /var/lib/xray/*.dat and /var/log/xray owned by xray:xray
 #   - /etc/default/xray, /etc/logrotate.d/xray, /etc/xray/config.json (640 root:xray)
-#   - /usr/lib/systemd/system/xray.service settings & capabilities
+#   - /usr/lib/systemd/system/xray.service & xray@.service settings & capabilities
 #   - file capabilities on /usr/lib/Xray-core/xray via getcap
 #   - `xray version` and `xray run -test` on sample VLESS-TCP-REALITY config
 #   - config preservation across reinstall and clean purge
@@ -126,6 +126,12 @@ grep -q "^Group=xray$" /usr/lib/systemd/system/xray.service
 grep -q "CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW" /usr/lib/systemd/system/xray.service
 grep -q "^ExecStart=/usr/lib/Xray-core/xray run -config /etc/xray/config.json$" /usr/lib/systemd/system/xray.service
 
+test -f /usr/lib/systemd/system/xray@.service
+grep -q "^User=xray$" /usr/lib/systemd/system/xray@.service
+grep -q "^Group=xray$" /usr/lib/systemd/system/xray@.service
+grep -q "CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW" /usr/lib/systemd/system/xray@.service
+grep -q "^ExecStart=/usr/lib/Xray-core/xray run -confdir /etc/xray/%i/$" /usr/lib/systemd/system/xray@.service
+
 caps="$(getcap /usr/lib/Xray-core/xray)"
 echo "File capabilities: ${caps}"
 grep -q "cap_net_bind_service" <<<"${caps}"
@@ -145,6 +151,9 @@ sed -e "s/\"id\": \"\"/\"id\": \"${uuid}\"/" \
     /etc/xray/config.json > /tmp/test-config.json
 
 XRAY_LOCATION_ASSET=/var/lib/xray/ /usr/bin/xray run -test -config /tmp/test-config.json
+mkdir -p /tmp/test-confdir
+cp /tmp/test-config.json /tmp/test-confdir/01-config.json
+XRAY_LOCATION_ASSET=/var/lib/xray/ /usr/bin/xray run -test -confdir /tmp/test-confdir/
 
 # Verify conffile preservation on reinstall & clean purge
 sed -i "s/\"loglevel\": \"warning\"/\"loglevel\": \"info\"/" /etc/xray/config.json

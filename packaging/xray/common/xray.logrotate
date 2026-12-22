@@ -13,6 +13,9 @@
                         if systemctl is-active --quiet xray.service; then
                                 systemctl restart xray.service >/dev/null 2>&1 || true
                         fi
+                        for unit in $(systemctl list-units --type=service --state=active --no-legend 'xray@*.service' 2>/dev/null | awk '{print $1}'); do
+                                systemctl restart "$unit" >/dev/null 2>&1 || true
+                        done
                 fi
         endscript
 }

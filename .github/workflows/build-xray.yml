@@ -292,7 +292,7 @@ jobs:
           DEB_VER: ${{ needs.prepare.outputs.deb_version }}-${{ needs.prepare.outputs.revision }}
         run: |
           set -euo pipefail
-          notes="Xray-core \`${XRAY_TAG}\` (package version \`${DEB_VER}\`) universal Debian 12+ / Ubuntu 20.04+ \`.deb\` packages (\`amd64\`, \`arm64\`, \`i386\`, \`armhf\`) built from \`zhfreal/Xray-core\` with \`/usr/lib/Xray-core/\`, \`xray\` user/group, capabilities, \`systemd\` unit, and VLESS-TCP-REALITY sample config."
+          notes="Xray-core \`${XRAY_TAG}\` (package version \`${DEB_VER}\`) universal Debian 12+ / Ubuntu 20.04+ \`.deb\` packages (\`amd64\`, \`arm64\`, \`i386\`, \`armhf\`) built from \`zhfreal/Xray-core\` with \`/usr/lib/Xray-core/\`, \`xray\` user/group, capabilities, \`xray.service\` + \`xray@.service\` systemd units, and VLESS-TCP-REALITY sample config."
           if gh release view "${TAG}" -R "${GH_REPO}" >/dev/null 2>&1; then
             gh release upload "${TAG}" release-assets/* -R "${GH_REPO}" --clobber
           else

@@ -1,0 +1,75 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        if ! getent group mihomo >/dev/null 2>&1; then
+            groupadd --system mihomo
+        fi
+        if ! getent passwd mihomo >/dev/null 2>&1; then
+            useradd --system \
+                --gid mihomo \
+                --home-dir /var/lib/mihomo \
+                --no-create-home \
+                --shell /usr/sbin/nologin \
+                --comment "mihomo service user" \
+                mihomo
+        fi
+
+        install -d -m 0755 /etc/mihomo
+        chown root:mihomo /etc/mihomo
+        chmod 0755 /etc/mihomo
+
+        install -d -m 0750 /var/lib/mihomo
+        chown mihomo:mihomo /var/lib/mihomo
+        chmod 0750 /var/lib/mihomo
+
+        if [ -f /etc/mihomo/config.yaml ]; then
+            chown root:mihomo /etc/mihomo/config.yaml
+            chmod 0640 /etc/mihomo/config.yaml
+        fi
+
+        if command -v setcap >/dev/null 2>&1; then
+            if ! setcap 'cap_net_bind_service,cap_net_admin,cap_net_raw=+ep' /usr/bin/mihomo; then
+                echo "Warning: Failed to set file capabilities on /usr/bin/mihomo (unsupported filesystem or unprivileged container)." >&2
+            fi
+        else
+            echo "Warning: setcap not found; /usr/bin/mihomo relies on systemd AmbientCapabilities." >&2
+        fi
+
+        if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+            systemctl daemon-reload || true
+            if [ -z "${2:-}" ]; then
+                systemctl enable mihomo.service || true
+            else
+                systemctl try-restart mihomo.service || true
+            fi
+        fi
+
+        cat <<'EOF'
+------------------------------------------------------------------------
+mihomo installed!
+  - Service user : mihomo (system account)
+  - Binary       : /usr/bin/mihomo
+  - Work dir     : /var/lib/mihomo/
+  - Config file  : /etc/mihomo/config.yaml (sample from docs/config.yaml)
+  - Systemd unit : mihomo.service
+
+Next steps:
+  1. Edit /etc/mihomo/config.yaml with your proxies, rules, and listeners.
+  2. Validate & start the service:
+       sudo -u mihomo /usr/bin/mihomo -d /var/lib/mihomo -f /etc/mihomo/config.yaml -t
+       sudo systemctl start mihomo
+       sudo journalctl -u mihomo -f
+------------------------------------------------------------------------
+EOF
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+    *)
+        echo "postinst called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

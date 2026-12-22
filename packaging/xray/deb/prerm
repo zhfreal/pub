@@ -6,6 +6,10 @@ case "$1" in
         if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
             systemctl stop xray.service || true
             systemctl disable xray.service || true
+            for unit in $(systemctl list-units --type=service --all --no-legend 'xray@*.service' 2>/dev/null | awk '{print $1}'); do
+                systemctl stop "$unit" || true
+                systemctl disable "$unit" || true
+            done
         fi
         ;;
     upgrade|failed-upgrade)

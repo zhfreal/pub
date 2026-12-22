@@ -1,0 +1,22 @@
+[Unit]
+Description=mihomo Service
+Documentation=https://github.com/MetaCubeX/mihomo
+Wants=network-online.target
+After=network-online.target nss-lookup.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/mihomo
+User=mihomo
+Group=mihomo
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW
+NoNewPrivileges=true
+ExecStart=/usr/bin/mihomo -d /var/lib/mihomo -f /etc/mihomo/config.yaml
+LimitNOFILE=1048576
+Restart=on-failure
+RestartSec=3s
+RestartPreventExitStatus=23
+
+[Install]
+WantedBy=multi-user.target

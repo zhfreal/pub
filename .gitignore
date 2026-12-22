@@ -18,6 +18,9 @@ go.work.sum
 build/
 dist/
 dist-deb/
+dist-xray/
+dist-mihomo/
+dist-pkg/
 work/
 repo-site/
 *.deb

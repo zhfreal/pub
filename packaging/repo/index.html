@@ -3,123 +3,638 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>zhfreal/pub Ubuntu &amp; Debian APT Repository</title>
+  <title>zhfreal/pub Debian &amp; Ubuntu APT Repository</title>
   <style>
     :root {
       color-scheme: light dark;
       --bg: #0f172a;
       --card: #1e293b;
+      --card-subtle: #162033;
       --text: #e2e8f0;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --accent-border: rgba(56, 189, 248, 0.45);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.16);
       --code-bg: #020617;
+      --code-header: #0b1222;
       --border: #334155;
+      --btn-bg: #1e293b;
+      --btn-hover: #334155;
     }
     @media (prefers-color-scheme: light) {
       :root {
         --bg: #f8fafc;
         --card: #ffffff;
+        --card-subtle: #f8fafc;
         --text: #0f172a;
         --muted: #475569;
         --accent: #0284c7;
-        --code-bg: #f1f5f9;
+        --accent-soft: rgba(2, 132, 199, 0.10);
+        --accent-border: rgba(2, 132, 199, 0.40);
+        --ok: #15803d;
+        --ok-soft: rgba(21, 128, 61, 0.12);
+        --code-bg: #0f172a;
+        --code-header: #1e293b;
         --border: #cbd5e1;
+        --btn-bg: #334155;
+        --btn-hover: #475569;
       }
+    }
+    * {
+      box-sizing: border-box;
     }
     body {
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       margin: 0;
-      padding: 2rem 1rem;
+      padding: 2rem 1rem 3rem;
       line-height: 1.6;
     }
     main {
-      max-width: 880px;
+      max-width: 920px;
       margin: 0 auto;
+    }
+    header {
+      margin-bottom: 1.5rem;
+    }
+    h1 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      letter-spacing: -0.02em;
+    }
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.2rem;
+    }
+    h3 {
+      margin: 1.15rem 0 0.5rem;
+      font-size: 1rem;
+    }
+    p {
+      margin: 0.45rem 0 0.85rem;
+    }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+    }
+    p code, li code, h3 code {
+      background: var(--accent-soft);
+      padding: 0.1em 0.35em;
+      border-radius: 4px;
+    }
+    .muted {
+      color: var(--muted);
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.25rem 1.5rem;
+      border-radius: 12px;
+      padding: 1.35rem 1.5rem;
       margin-bottom: 1.25rem;
     }
-    h1, h2, h3 {
-      margin-top: 0;
+    .card.highlight {
+      border-color: var(--accent-border);
     }
-    a {
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.75rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--text);
+    }
+    .builder-groups {
+      display: grid;
+      gap: 0.9rem;
+      margin: 0.9rem 0 1rem;
+    }
+    .builder-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .builder-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      min-width: 118px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.36rem 0.72rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-subtle);
+      color: var(--text);
+      font-size: 0.88rem;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .chip:hover {
+      border-color: var(--accent);
+    }
+    .chip input {
+      accent-color: var(--accent);
+      margin: 0;
+      cursor: pointer;
+    }
+    .chip.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--border);
+      margin-bottom: 0.9rem;
+    }
+    .preset-btns, .opt-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .preset-btn {
+      background: transparent;
       color: var(--accent);
+      border: 1px solid var(--accent-border);
+      border-radius: 6px;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .preset-btn:hover {
+      background: var(--accent-soft);
+    }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.84rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .code-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+      margin: 0.6rem 0 0.85rem;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.5rem 0.85rem;
+      background: var(--code-header);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }
+    .code-title {
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      background: var(--btn-bg);
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 0.3rem 0.72rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .copy-btn:hover {
+      background: var(--btn-hover);
+      border-color: #64748b;
+    }
+    .copy-btn.copied {
+      background: var(--ok-soft);
+      border-color: var(--ok);
+      color: #86efac;
+    }
+    @media (prefers-color-scheme: light) {
+      .copy-btn.copied {
+        background: #166534;
+        border-color: #15803d;
+        color: #ffffff;
+      }
+    }
+    .copy-btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
     }
     pre {
-      background: var(--code-bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.9rem 1rem;
+      margin: 0;
+      padding: 0.95rem 1rem;
       overflow-x: auto;
+      font-size: 0.88rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+      background: var(--code-bg);
+    }
+    .inline-copy-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
       font-size: 0.9rem;
     }
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    .mini-copy-btn {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      border-radius: 5px;
+      padding: 0.14rem 0.5rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
     }
-    .muted {
+    .mini-copy-btn:hover {
+      background: var(--accent-soft);
+    }
+    .mini-copy-btn.copied {
+      border-color: var(--ok);
+      color: var(--ok);
+    }
+    .note {
+      font-size: 0.88rem;
       color: var(--muted);
+      margin-top: -0.2rem;
+    }
+    ul.pkg-notes {
+      margin: 0.5rem 0 0.2rem;
+      padding-left: 1.2rem;
+      font-size: 0.9rem;
+    }
+    ul.pkg-notes li {
+      margin-bottom: 0.35rem;
+    }
+    @media (max-width: 600px) {
+      .card {
+        padding: 1rem 1.05rem;
+      }
+      .builder-label {
+        min-width: 100%;
+      }
     }
   </style>
 </head>
 <body>
   <main>
-    <h1>zhfreal/pub Debian &amp; Ubuntu APT Repository</h1>
-    <p class="muted">
-      Signed APT repository built and published via
-      <a href="https://github.com/zhfreal/pub">zhfreal/pub</a>.
-      Provides universal packages for Debian 12+ / Ubuntu 20.04+ (<code>xray</code>, <code>polardns</code>)
-      and Ubuntu LTS backports (<code>openssh</code> for 24.04 &amp; 26.04).
-    </p>
-
-    <div class="card">
-      <h2>1. Import Signing Key</h2>
-      <pre><code>curl -fsSL https://zhfreal.github.io/pub/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/zhfreal-pub-archive-keyring.gpg</code></pre>
-      <p>
-        Signing Key Fingerprint: <code>7413 D588 3D97 79FA 6324  7653 4F68 4EF7 510D 1CC5</code>
+    <header>
+      <h1>zhfreal/pub Debian &amp; Ubuntu APT Repository</h1>
+      <p class="muted">
+        GPG-signed APT repository built and published via
+        <a href="https://github.com/zhfreal/pub">zhfreal/pub</a>.
+        Provides universal Debian 12+ / Ubuntu 20.04+ packages
+        (<code>xray</code>, <code>mihomo</code>, <code>polardns</code>)
+        and Ubuntu LTS backports (<code>openssh</code> for 24.04 &amp; 26.04).
       </p>
-    </div>
+      <div class="badges">
+        <span class="badge">Debian 12+ / Ubuntu 20.04+</span>
+        <span class="badge">amd64 &middot; arm64 &middot; i386 &middot; armhf</span>
+        <span class="badge">GPG Signed (SHA512)</span>
+      </div>
+    </header>
 
-    <div class="card">
+    <section class="card highlight" aria-labelledby="quick-setup-heading">
+      <h2 id="quick-setup-heading">Quick One-Click Setup Builder</h2>
+      <p class="muted">
+        Select the packages you want, then click <strong>Copy Commands</strong> once to copy the complete multi-line setup and install script.
+      </p>
+
+      <div class="builder-groups">
+        <div class="builder-row">
+          <span class="builder-label">Universal Stable</span>
+          <label class="chip selected"><input type="checkbox" name="pkg" data-suite="stable" value="xray" checked> <code>xray</code></label>
+          <label class="chip selected"><input type="checkbox" name="pkg" data-suite="stable" value="mihomo" checked> <code>mihomo</code></label>
+          <label class="chip"><input type="checkbox" name="pkg" data-suite="stable" value="polardns"> <code>polardns</code></label>
+          <label class="chip"><input type="checkbox" name="pkg" data-suite="stable" value="polardns-lean"> <code>polardns-lean</code></label>
+        </div>
+
+        <div class="builder-row">
+          <span class="builder-label">Testing Suite</span>
+          <label class="chip"><input type="checkbox" name="pkg" data-suite="testing" value="polardns-test"> <code>polardns-test</code></label>
+          <label class="chip"><input type="checkbox" name="pkg" data-suite="testing" value="polardns-lean-test"> <code>polardns-lean-test</code></label>
+        </div>
+
+        <div class="builder-row">
+          <span class="builder-label">Ubuntu Backports</span>
+          <label class="chip"><input type="checkbox" name="pkg" data-suite="openssh" value="openssh-server openssh-client"> <code>openssh (24.04 / 26.04)</code></label>
+        </div>
+      </div>
+
+      <div class="presets">
+        <div class="preset-btns">
+          <button type="button" class="preset-btn" data-preset="proxy">Xray + Mihomo</button>
+          <button type="button" class="preset-btn" data-preset="xray">Xray Only</button>
+          <button type="button" class="preset-btn" data-preset="mihomo">Mihomo Only</button>
+          <button type="button" class="preset-btn" data-preset="polardns">PolarDNS</button>
+          <button type="button" class="preset-btn" data-preset="openssh">OpenSSH</button>
+          <button type="button" class="preset-btn" data-preset="key">Key Only</button>
+        </div>
+        <div class="opt-toggles">
+          <label class="toggle"><input type="checkbox" id="opt-sudo" checked> Use <code>sudo</code></label>
+          <label class="toggle"><input type="checkbox" id="opt-chain"> Chain with <code>&amp;&amp;</code></label>
+        </div>
+      </div>
+
+      <div class="code-box">
+        <div class="code-header">
+          <span class="code-title" id="builder-summary">Full setup: keyring + stable repo + install xray mihomo</span>
+          <button type="button" class="copy-btn" data-copy-target="builder-code">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Copy Commands</span>
+          </button>
+        </div>
+        <pre><code id="builder-code">sudo install -d -m 0755 /usr/share/keyrings
+curl -fsSL https://zhfreal.github.io/pub/gpg.key | sudo gpg --dearmor --yes -o /usr/share/keyrings/zhfreal-pub-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt stable main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-stable.list >/dev/null
+sudo apt-get update
+sudo apt-get install -y xray mihomo</code></pre>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>1. Import Signing Key</h2>
+      <div class="code-box">
+        <div class="code-header">
+          <span class="code-title">Install APT archive keyring</span>
+          <button type="button" class="copy-btn" data-copy-target="cmd-keyring">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Copy</span>
+          </button>
+        </div>
+        <pre><code id="cmd-keyring">sudo install -d -m 0755 /usr/share/keyrings
+curl -fsSL https://zhfreal.github.io/pub/gpg.key | sudo gpg --dearmor --yes -o /usr/share/keyrings/zhfreal-pub-archive-keyring.gpg</code></pre>
+      </div>
+      <div class="inline-copy-row">
+        <span>Signing Key Fingerprint: <code id="gpg-fpr">7413D5883D9779FA632476534F684EF7510D1CC5</code></span>
+        <button type="button" class="mini-copy-btn" data-copy-target="gpg-fpr">Copy Fingerprint</button>
+      </div>
+    </section>
+
+    <section class="card">
       <h2>2. Universal Packages (Debian 12+ / Ubuntu 20.04+)</h2>
       <p>
         Supported architectures: <code>amd64</code>, <code>arm64</code>, <code>i386</code>, <code>armhf</code>.
       </p>
-      <h3>Stable Suite (<code>xray</code>, <code>polardns</code>, <code>polardns-lean</code>)</h3>
-      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt stable main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-stable.list
-sudo apt-get update
-sudo apt-get install -y xray polardns   # or: polardns-lean</code></pre>
-      <h3>Testing Suite (<code>polardns-test</code>, <code>polardns-lean-test</code>)</h3>
-      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt testing main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-testing.list
-sudo apt-get update
-sudo apt-get install -y polardns-test   # or: polardns-lean-test</code></pre>
-    </div>
 
-    <div class="card">
+      <h3>Stable Suite &mdash; <code>xray</code>, <code>mihomo</code>, <code>polardns</code>, <code>polardns-lean</code></h3>
+      <div class="code-box">
+        <div class="code-header">
+          <span class="code-title">Add stable repo &amp; install xray + mihomo + polardns</span>
+          <button type="button" class="copy-btn" data-copy-target="cmd-stable">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Copy</span>
+          </button>
+        </div>
+        <pre><code id="cmd-stable">echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt stable main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-stable.list >/dev/null
+sudo apt-get update
+sudo apt-get install -y xray mihomo polardns</code></pre>
+      </div>
+      <ul class="pkg-notes">
+        <li><code>xray</code>: installs under <code>/usr/lib/Xray-core/</code> (<code>/usr/bin/xray</code> symlink), runs as <code>xray:xray</code>, ships <code>xray.service</code> (<code>/etc/xray/config.json</code>) and <code>xray@.service</code> (<code>-confdir /etc/xray/%i/</code>).</li>
+        <li><code>mihomo</code>: installs <code>/usr/bin/mihomo</code> (built with <code>with_gvisor</code>), creates <code>mihomo:mihomo</code> user with work dir <code>/var/lib/mihomo</code>, sample config <code>/etc/mihomo/config.yaml</code>, and <code>mihomo.service</code>.</li>
+        <li><code>polardns</code> / <code>polardns-lean</code>: runs as <code>polardns:polardns</code> with <code>/etc/polardns/config.toml</code> and <code>polardns.service</code>.</li>
+      </ul>
+
+      <h3>Testing Suite &mdash; <code>polardns-test</code>, <code>polardns-lean-test</code></h3>
+      <div class="code-box">
+        <div class="code-header">
+          <span class="code-title">Add testing repo &amp; install polardns-test</span>
+          <button type="button" class="copy-btn" data-copy-target="cmd-testing">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Copy</span>
+          </button>
+        </div>
+        <pre><code id="cmd-testing">echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt testing main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-testing.list >/dev/null
+sudo apt-get update
+sudo apt-get install -y polardns-test</code></pre>
+      </div>
+    </section>
+
+    <section class="card">
       <h2>3. OpenSSH Backports (Ubuntu 24.04 &amp; 26.04)</h2>
       <p>
         Supported architectures: <code>amd64</code>, <code>arm64</code>. Built from
         <a href="https://launchpad.net/ubuntu/+source/openssh/">Ubuntu Launchpad</a>.
       </p>
-      <pre><code>echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt $(. /etc/os-release &amp;&amp; echo "$VERSION_CODENAME") main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-openssh.list
+      <div class="code-box">
+        <div class="code-header">
+          <span class="code-title">Add Ubuntu backport repo &amp; install OpenSSH</span>
+          <button type="button" class="copy-btn" data-copy-target="cmd-openssh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Copy</span>
+          </button>
+        </div>
+        <pre><code id="cmd-openssh">echo "deb [signed-by=/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg] https://zhfreal.github.io/pub/apt $(. /etc/os-release &amp;&amp; echo "$VERSION_CODENAME") main" | sudo tee /etc/apt/sources.list.d/zhfreal-pub-openssh.list >/dev/null
 sudo apt-get update
 sudo apt-get install -y openssh-server openssh-client</code></pre>
-    </div>
+      </div>
+    </section>
 
-    <div class="card">
+    <section class="card">
       <h2>Automated Release Tracking &amp; GitHub Releases</h2>
       <p>
         Daily GitHub Actions schedules monitor Launchpad (<code>openssh</code>),
-        <a href="https://github.com/zhfreal/polardns">zhfreal/polardns</a> (stable &amp; prerelease), and
-        <code>zhfreal/Xray-core</code>, building, container-testing, signing, and publishing updates to
+        <a href="https://github.com/zhfreal/polardns">zhfreal/polardns</a> (stable &amp; prerelease),
+        <code>zhfreal/Xray-core</code>, and <code>zhfreal/mihomo</code>, building, container-testing,
+        signing, and publishing updates to
         <a href="https://github.com/zhfreal/pub/releases">GitHub Releases</a> and this APT repository.
       </p>
-    </div>
+    </section>
   </main>
+
+  <script>
+    (function () {
+      const KEYRING = "/usr/share/keyrings/zhfreal-pub-archive-keyring.gpg";
+      const BASE_URL = "https://zhfreal.github.io/pub";
+
+      const checkboxes = Array.from(document.querySelectorAll('input[name="pkg"]'));
+      const optSudo = document.getElementById("opt-sudo");
+      const optChain = document.getElementById("opt-chain");
+      const builderCode = document.getElementById("builder-code");
+      const builderSummary = document.getElementById("builder-summary");
+
+      const presets = {
+        proxy: ["xray", "mihomo"],
+        xray: ["xray"],
+        mihomo: ["mihomo"],
+        polardns: ["polardns"],
+        openssh: ["openssh-server openssh-client"],
+        key: []
+      };
+
+      // Mutual exclusion for polardns full vs lean within same channel
+      const conflicts = {
+        "polardns": ["polardns-lean", "polardns-test", "polardns-lean-test"],
+        "polardns-lean": ["polardns", "polardns-test", "polardns-lean-test"],
+        "polardns-test": ["polardns", "polardns-lean", "polardns-lean-test"],
+        "polardns-lean-test": ["polardns", "polardns-lean", "polardns-test"]
+      };
+
+      function updateChipStyles() {
+        checkboxes.forEach(function (cb) {
+          const label = cb.closest(".chip");
+          if (label) {
+            label.classList.toggle("selected", cb.checked);
+          }
+        });
+      }
+
+      function renderBuilder() {
+        updateChipStyles();
+        const sudo = optSudo.checked ? "sudo " : "";
+        const selected = checkboxes.filter(function (cb) { return cb.checked; });
+        const suites = new Set(selected.map(function (cb) { return cb.dataset.suite; }));
+        const pkgs = selected.map(function (cb) { return cb.value; });
+
+        const lines = [
+          sudo + "install -d -m 0755 /usr/share/keyrings",
+          "curl -fsSL " + BASE_URL + "/gpg.key | " + sudo + "gpg --dearmor --yes -o " + KEYRING
+        ];
+
+        if (suites.has("stable")) {
+          lines.push(
+            'echo "deb [signed-by=' + KEYRING + '] ' + BASE_URL + '/apt stable main" | ' +
+            sudo + "tee /etc/apt/sources.list.d/zhfreal-pub-stable.list >/dev/null"
+          );
+        }
+        if (suites.has("testing")) {
+          lines.push(
+            'echo "deb [signed-by=' + KEYRING + '] ' + BASE_URL + '/apt testing main" | ' +
+            sudo + "tee /etc/apt/sources.list.d/zhfreal-pub-testing.list >/dev/null"
+          );
+        }
+        if (suites.has("openssh")) {
+          lines.push(
+            'echo "deb [signed-by=' + KEYRING + '] ' + BASE_URL + '/apt $(. /etc/os-release && echo "$VERSION_CODENAME") main" | ' +
+            sudo + "tee /etc/apt/sources.list.d/zhfreal-pub-openssh.list >/dev/null"
+          );
+        }
+
+        if (pkgs.length > 0) {
+          lines.push(sudo + "apt-get update");
+          lines.push(sudo + "apt-get install -y " + pkgs.join(" "));
+          builderSummary.textContent = "Full setup: keyring + " + Array.from(suites).join("/") + " repo + install " + pkgs.join(" ");
+        } else {
+          builderSummary.textContent = "Keyring import only (select packages above to include repo & install)";
+        }
+
+        builderCode.textContent = optChain.checked ? lines.join(" && \\\n") : lines.join("\n");
+      }
+
+      checkboxes.forEach(function (cb) {
+        cb.addEventListener("change", function () {
+          if (cb.checked && conflicts[cb.value]) {
+            conflicts[cb.value].forEach(function (other) {
+              const target = checkboxes.find(function (x) { return x.value === other; });
+              if (target) target.checked = false;
+            });
+          }
+          renderBuilder();
+        });
+      });
+
+      optSudo.addEventListener("change", renderBuilder);
+      optChain.addEventListener("change", renderBuilder);
+
+      document.querySelectorAll(".preset-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const wanted = new Set(presets[btn.dataset.preset] || []);
+          checkboxes.forEach(function (cb) {
+            cb.checked = wanted.has(cb.value);
+          });
+          renderBuilder();
+        });
+      });
+
+      async function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return;
+        }
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+
+      document.querySelectorAll("[data-copy-target]").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          const target = document.getElementById(btn.dataset.copyTarget);
+          if (!target) return;
+          const text = target.textContent.trim() + "\n";
+          const isFingerprint = btn.dataset.copyTarget === "gpg-fpr";
+          try {
+            await copyText(isFingerprint ? target.textContent.trim() : text);
+            const labelEl = btn.querySelector("span") || btn;
+            const prevText = labelEl.textContent;
+            btn.classList.add("copied");
+            labelEl.textContent = "Copied!";
+            clearTimeout(btn._copyTimer);
+            btn._copyTimer = setTimeout(function () {
+              btn.classList.remove("copied");
+              labelEl.textContent = prevText;
+            }, 1800);
+          } catch (err) {
+            console.error("Copy failed:", err);
+          }
+        });
+      });
+
+      renderBuilder();
+    })();
+  </script>
 </body>
 </html>

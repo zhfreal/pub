@@ -9,7 +9,8 @@
 #   - user/group   : xray:xray
 #   - config/state : /etc/xray/config.json, /etc/default/xray, /var/lib/xray/,
 #                    /var/log/xray/, /etc/logrotate.d/xray
-#   - systemd unit : /usr/lib/systemd/system/xray.service
+#   - systemd unit : /usr/lib/systemd/system/xray.service,
+#                    /usr/lib/systemd/system/xray@.service
 # ==============================================================================
 set -euo pipefail
 
@@ -242,6 +243,8 @@ build_one_deb() {
 
     install -m 0644 "${PUB_ROOT}/packaging/xray/common/xray.service" \
         "${stage_dir}/usr/lib/systemd/system/xray.service"
+    install -m 0644 "${PUB_ROOT}/packaging/xray/common/xray@.service" \
+        "${stage_dir}/usr/lib/systemd/system/xray@.service"
     install -m 0644 "${PUB_ROOT}/packaging/xray/common/xray.default" \
         "${stage_dir}/etc/default/xray"
     install -m 0644 "${PUB_ROOT}/packaging/xray/common/xray.logrotate" \
@@ -292,8 +295,9 @@ Description: Xray, Penetrates Everything (patched static build)
  Installs the Xray binary and geoip/geosite *.dat assets under
  /usr/lib/Xray-core/ (with /usr/bin/xray symlink), runs as the dedicated
  system user/group \`xray\`, grants CAP_NET_BIND_SERVICE, CAP_NET_ADMIN, and
- CAP_NET_RAW, and ships a VLESS-TCP-REALITY sample configuration at
- /etc/xray/config.json.
+ CAP_NET_RAW, ships xray.service and xray@.service systemd units (multi-instance
+ confdir /etc/xray/<instance>/), and provides a VLESS-TCP-REALITY sample
+ configuration at /etc/xray/config.json.
 EOF
 
     local out_deb="${OUT_DIR}/xray_${FULL_DEB_VERSION}_${arch}.deb"

@@ -1,0 +1,64 @@
+name: Sync Repository Index Page (gh-pages)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "packaging/repo/index.html"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync-index:
+    name: Update index.html on gh-pages
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync packaging/repo/index.html to gh-pages with retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remote_url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+
+          for attempt in 1 2 3; do
+            rm -rf repo-site
+            if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+              git clone --depth 1 --branch gh-pages "${remote_url}" repo-site
+            else
+              mkdir -p repo-site
+              git -C repo-site init -b gh-pages
+            fi
+
+            cp -f packaging/repo/index.html repo-site/index.html
+            touch repo-site/.nojekyll
+
+            (
+              cd repo-site
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add index.html .nojekyll
+              if git diff --cached --quiet; then
+                echo "No index.html changes to commit."
+                exit 0
+              fi
+              git commit -m "chore(pages): update repository index.html"
+              git push "${remote_url}" HEAD:refs/heads/gh-pages
+            ) && break
+
+            echo "Push conflict on attempt ${attempt}; retrying..."
+            sleep 3
+            if [ "${attempt}" = "3" ]; then
+              echo "Failed to push gh-pages after 3 attempts" >&2
+              exit 1
+            fi
+          done
