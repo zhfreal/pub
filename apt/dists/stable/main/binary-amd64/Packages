@@ -1,3 +1,28 @@
+Package: mihomo
+Version: 1.19.35+patch3-1
+Architecture: amd64
+Maintainer: zhfreal <zhfreal@users.noreply.github.com>
+Installed-Size: 61928
+Depends: ca-certificates, libcap2-bin
+Recommends: systemd
+Filename: pool/stable/main/m/mihomo/mihomo_1.19.35+patch3-1_amd64.deb
+Size: 16709108
+MD5sum: 8ff03a8c843af32f4361a463ae6b36de
+SHA1: 571eb9cd6152ce138fc3501ddafed1768e58eb15
+SHA256: 17fa72e0794b1e5e15e5f648a99c62cc510000b3f54e19f7648bb43a395ef419
+Section: net
+Priority: optional
+Homepage: https://github.com/MetaCubeX/mihomo
+Description: Mihomo (Clash.Meta) rule-based tunnel proxy (patched static build)
+ A rule-based tunnel proxy in Go built with gVisor TUN support, supporting
+ VLESS, REALITY, VMess, Trojan, Shadowsocks, Snell, Hysteria2, TUIC, AnyTLS,
+ WireGuard, and multiplexed transports.
+ .
+ Installs /usr/bin/mihomo, creates the dedicated system user/group `mihomo`
+ with working directory /var/lib/mihomo, grants CAP_NET_BIND_SERVICE,
+ CAP_NET_ADMIN, and CAP_NET_RAW, ships mihomo.service, and provides a sample
+ configuration at /etc/mihomo/config.yaml.
+
 Package: polardns
 Version: 1.23.2-1
 Architecture: amd64
