@@ -23,6 +23,31 @@ Description: Mihomo (Clash.Meta) rule-based tunnel proxy (patched static build)
  CAP_NET_ADMIN, and CAP_NET_RAW, ships mihomo.service, and provides a sample
  configuration at /etc/mihomo/config.yaml.
 
+Package: mihomo
+Version: 1.19.36+patch1-1
+Architecture: armhf
+Maintainer: zhfreal <zhfreal@users.noreply.github.com>
+Installed-Size: 62148
+Depends: ca-certificates, libcap2-bin
+Recommends: systemd
+Filename: pool/stable/main/m/mihomo/mihomo_1.19.36+patch1-1_armhf.deb
+Size: 15966468
+MD5sum: abb25728150c01386bded81954fa7ff6
+SHA1: 3468eb107cfe4abaa04e797f41a02256bb0d51fa
+SHA256: 88e7b6b101cb0db2f290fc28f7d0cfa6726c7b8e3df6afc30414384ef1f67863
+Section: net
+Priority: optional
+Homepage: https://github.com/MetaCubeX/mihomo
+Description: Mihomo (Clash.Meta) rule-based tunnel proxy (patched static build)
+ A rule-based tunnel proxy in Go built with gVisor TUN support, supporting
+ VLESS, REALITY, VMess, Trojan, Shadowsocks, Snell, Hysteria2, TUIC, AnyTLS,
+ WireGuard, and multiplexed transports.
+ .
+ Installs /usr/bin/mihomo, creates the dedicated system user/group `mihomo`
+ with working directory /var/lib/mihomo, grants CAP_NET_BIND_SERVICE,
+ CAP_NET_ADMIN, and CAP_NET_RAW, ships mihomo.service, and provides a sample
+ configuration at /etc/mihomo/config.yaml.
+
 Package: polardns
 Version: 1.24.0-1
 Architecture: armhf
