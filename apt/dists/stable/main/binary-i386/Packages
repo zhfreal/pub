@@ -128,31 +128,6 @@ Description: High-performance rule-based DNS proxy and router (lean tls,toml,wol
  tls,toml,wolfssl) optimized for minimal disk and memory footprint.
 
 Package: xray
-Version: 26.11.9+patch10-1
-Architecture: i386
-Maintainer: zhfreal <zhfreal@users.noreply.github.com>
-Installed-Size: 53928
-Depends: ca-certificates, libcap2-bin
-Recommends: systemd, logrotate
-Filename: pool/stable/main/x/xray/xray_26.11.9+patch10-1_i386.deb
-Size: 11818836
-MD5sum: e555386e3cf014c53fac729f736b0dc3
-SHA1: 6b8dc0e66b42819b03ebdff30e43bb13f1d34b38
-SHA256: c5a8de515c9f9104060fb39671900949bc6e8257414eb8359f41dac6c6194689
-Section: net
-Priority: optional
-Homepage: https://github.com/XTLS/Xray-core
-Description: Xray, Penetrates Everything (patched static build)
- A platform for building proxies to bypass network restrictions, supporting
- VLESS, REALITY, XTLS, VMess, Trojan, Shadowsocks, and mux transports.
- .
- Installs the Xray binary and geoip/geosite *.dat assets under
- /usr/lib/Xray-core/ (with /usr/bin/xray symlink), runs as the dedicated
- system user/group `xray`, grants CAP_NET_BIND_SERVICE, CAP_NET_ADMIN, and
- CAP_NET_RAW, and ships a VLESS-TCP-REALITY sample configuration at
- /etc/xray/config.json.
-
-Package: xray
 Version: 26.11.9+patch12-1
 Architecture: i386
 Maintainer: zhfreal <zhfreal@users.noreply.github.com>
@@ -239,6 +214,32 @@ Size: 11810188
 MD5sum: 0a9f0f17468bc01a11a72dfe76866855
 SHA1: 57ca04b46f5bc3075cd9fd48e81f13825b48b9d8
 SHA256: 9ba6e981b049b877c51fb530267249b9270f1eb0c3e39028e3fb5a9f26e7ef17
+Section: net
+Priority: optional
+Homepage: https://github.com/XTLS/Xray-core
+Description: Xray, Penetrates Everything (patched static build)
+ A platform for building proxies to bypass network restrictions, supporting
+ VLESS, REALITY, XTLS, VMess, Trojan, Shadowsocks, and mux transports.
+ .
+ Installs the Xray binary and geoip/geosite *.dat assets under
+ /usr/lib/Xray-core/ (with /usr/bin/xray symlink), runs as the dedicated
+ system user/group `xray`, grants CAP_NET_BIND_SERVICE, CAP_NET_ADMIN, and
+ CAP_NET_RAW, ships xray.service and xray@.service systemd units (multi-instance
+ confdir /etc/xray/<instance>/), and provides a VLESS-TCP-REALITY sample
+ configuration at /etc/xray/config.json.
+
+Package: xray
+Version: 26.11.9+patch16-1
+Architecture: i386
+Maintainer: zhfreal <zhfreal@users.noreply.github.com>
+Installed-Size: 54512
+Depends: ca-certificates, libcap2-bin
+Recommends: systemd, logrotate
+Filename: pool/stable/main/x/xray/xray_26.11.9+patch16-1_i386.deb
+Size: 11857152
+MD5sum: 7c23091be5859c7d7b5cfdcc7019a8d2
+SHA1: aa18cdc926b667ca6ddf536ddccf460ee3a5b933
+SHA256: 2dd7a08cfd6762f0030002bfd542667e5b830035e0d862446bce6dab78826815
 Section: net
 Priority: optional
 Homepage: https://github.com/XTLS/Xray-core
