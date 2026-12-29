@@ -2,8 +2,8 @@ name: Build & Publish PolarDNS (.deb) for Debian 12+ & Ubuntu 20.04+
 
 on:
   schedule:
-    # Check zhfreal/polardns releases daily at 03:15 UTC
-    - cron: "15 3 * * *"
+    # Check zhfreal/polardns releases every 5 minutes (at :02, :07, :12, ...)
+    - cron: "2-59/5 * * * *"
   push:
     tags:
       - "polardns-*"
@@ -39,7 +39,7 @@ on:
         default: true
 
 concurrency:
-  group: polardns-${{ github.event.inputs.channel || 'both' }}-${{ github.event.inputs.tag || github.ref_name }}-${{ github.event_name }}
+  group: build-polardns
   cancel-in-progress: false
 
 permissions:
@@ -149,23 +149,51 @@ jobs:
 
           detect_arches() {
             local tag="$1"
-            local rel_script
-            rel_script="$(curl -fsSL "https://raw.githubusercontent.com/zhfreal/polardns/${tag}/scripts/build-release.sh" || true)"
-            if grep -q "linux-x86-musl" <<<"${rel_script}" && grep -q "linux-armv7-musl" <<<"${rel_script}"; then
-              echo "amd64,arm64,i386,armhf"
-            else
+            local tmp_script http_code
+            tmp_script="$(mktemp)"
+            if ! http_code="$(curl -sSL --retry 3 --retry-delay 2 --max-time 30 -o "${tmp_script}" -w "%{http_code}" "https://raw.githubusercontent.com/zhfreal/polardns/${tag}/scripts/build-release.sh")"; then
+              rm -f "${tmp_script}"
+              echo "Error: failed to fetch scripts/build-release.sh for ${tag}" >&2
+              return 1
+            fi
+            if [ "${http_code}" = "200" ]; then
+              if grep -q "linux-x86-musl" "${tmp_script}" && grep -q "linux-armv7-musl" "${tmp_script}"; then
+                rm -f "${tmp_script}"
+                echo "amd64,arm64,i386,armhf"
+              else
+                rm -f "${tmp_script}"
+                echo "amd64,arm64"
+              fi
+            elif [ "${http_code}" = "404" ]; then
+              rm -f "${tmp_script}"
               echo "amd64,arm64"
+            else
+              rm -f "${tmp_script}"
+              echo "Error: failed to fetch scripts/build-release.sh for ${tag} (HTTP ${http_code})" >&2
+              return 1
             fi
           }
 
           stable_arches=""
           testing_arches=""
-          [ -n "${stable_tag}" ] && stable_arches="$(detect_arches "${stable_tag}")"
-          [ -n "${testing_tag}" ] && testing_arches="$(detect_arches "${testing_tag}")"
+          if [ -n "${stable_tag}" ]; then
+            stable_arches="$(detect_arches "${stable_tag}")"
+          fi
+          if [ -n "${testing_tag}" ]; then
+            testing_arches="$(detect_arches "${testing_tag}")"
+          fi
 
           rm -rf _gh_pages_check
-          if [ "${force_rebuild}" != "true" ] && git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" gh-pages >/dev/null 2>&1; then
-            git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
+          if [ "${force_rebuild}" != "true" ]; then
+            ls_rc=0
+            git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" gh-pages >/dev/null 2>&1 || ls_rc=$?
+            if [ "${ls_rc}" -eq 0 ]; then
+              git clone --depth 1 --filter=blob:none --sparse --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
+              git -C _gh_pages_check sparse-checkout set apt/dists
+            elif [ "${ls_rc}" -ne 2 ]; then
+              echo "Error: failed to query gh-pages branch (git ls-remote exit ${ls_rc})" >&2
+              exit "${ls_rc}"
+            fi
           fi
 
           is_published() {
@@ -175,8 +203,13 @@ jobs:
               full_pkg="polardns-test"
               lean_pkg="polardns-lean-test"
             fi
-            if ! gh release view "polardns-${tag}" -R "${GH_REPO}" >/dev/null 2>&1; then
-              return 1
+            local rel_err=""
+            if ! rel_err="$(gh release view "polardns-${tag}" -R "${GH_REPO}" 2>&1 >/dev/null)"; then
+              if [[ "${rel_err}" == *"release not found"* ]]; then
+                return 1
+              fi
+              echo "Error: failed to check GitHub release polardns-${tag}: ${rel_err}" >&2
+              exit 1
             fi
             if [ ! -d _gh_pages_check ]; then
               return 1

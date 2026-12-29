@@ -37,10 +37,10 @@ sudo apt-get install -y openssh-server openssh-client
 
 ## Automated Upstream Release Tracking
 
-Daily GitHub Actions schedules automatically detect new upstream releases, skip rebuilds when already published, and build, verify, sign, and publish updates:
-- `.github/workflows/build-openssh.yml` (`03:00 UTC` daily via `scripts/detect-latest-openssh.sh`)
-- `.github/workflows/build-polardns.yml` (`03:15 UTC` daily via `scripts/detect-latest-polardns.sh`)
-- `.github/workflows/build-xray.yml` (`03:30 UTC` daily via `scripts/detect-latest-xray.sh`)
-- `.github/workflows/build-mihomo.yml` (`03:45 UTC` daily via `scripts/detect-latest-mihomo.sh`)
+Scheduled GitHub Actions workflows poll every 5 minutes (staggered by 1 minute off `:00`) to automatically detect new upstream releases, skip rebuilds when already published, and build, verify, sign, and publish updates:
+- `.github/workflows/build-openssh.yml` (`1-59/5 * * * *` via `scripts/detect-latest-openssh.sh`)
+- `.github/workflows/build-polardns.yml` (`2-59/5 * * * *` via `scripts/detect-latest-polardns.sh`)
+- `.github/workflows/build-xray.yml` (`3-59/5 * * * *` via `scripts/detect-latest-xray.sh`)
+- `.github/workflows/build-mihomo.yml` (`4-59/5 * * * *` via `scripts/detect-latest-mihomo.sh`)
 
 > **Note**: Both `zhfreal/Xray-core` and `zhfreal/mihomo` are private repositories; configure read-only deploy keys as repository secrets `XRAY_DEPLOY_KEY` and `MIHOMO_DEPLOY_KEY` in `zhfreal/pub`.

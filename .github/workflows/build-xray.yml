@@ -2,8 +2,8 @@ name: Build & Publish Xray-core (.deb) for Debian 12+ & Ubuntu 20.04+
 
 on:
   schedule:
-    # Check zhfreal/Xray-core tags daily at 03:30 UTC
-    - cron: "30 3 * * *"
+    # Check zhfreal/Xray-core tags every 5 minutes (at :03, :08, :13, ...)
+    - cron: "3-59/5 * * * *"
   push:
     tags:
       - "xray-*"
@@ -34,7 +34,7 @@ on:
         default: true
 
 concurrency:
-  group: xray-${{ github.event.inputs.tag || github.ref_name }}-${{ github.event_name }}
+  group: build-xray
   cancel-in-progress: false
 
 permissions:
@@ -118,27 +118,38 @@ jobs:
           should_build="true"
           if [ "${force_rebuild}" != "true" ]; then
             has_release="false"
-            if gh release view "${rel_tag}" -R "${GH_REPO}" >/dev/null 2>&1; then
+            if rel_err="$(gh release view "${rel_tag}" -R "${GH_REPO}" 2>&1 >/dev/null)"; then
               has_release="true"
+            elif [[ "${rel_err}" != *"release not found"* ]]; then
+              echo "Error: failed to check GitHub release ${rel_tag}: ${rel_err}" >&2
+              exit 1
             fi
 
             has_apt="false"
-            if git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" gh-pages >/dev/null 2>&1; then
-              rm -rf _gh_pages_check
-              git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
-              all_present="true"
-              for arch in amd64 arm64 i386 armhf; do
-                pkg_file="_gh_pages_check/apt/dists/stable/main/binary-${arch}/Packages"
-                if [ ! -f "${pkg_file}" ] || ! awk -v ver="${deb_ver}-${rev}" 'BEGIN{RS=""; found=0} index("\n" $0 "\n", "\nPackage: xray\n") > 0 && index("\n" $0 "\n", "\nVersion: " ver "\n") > 0 {found=1; exit} END{exit !found}' "${pkg_file}"; then
-                  echo "Missing xray ${deb_ver}-${rev} in stable/${arch}"
-                  all_present="false"
-                  break
+            if [ "${has_release}" = "true" ]; then
+              ls_rc=0
+              git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" gh-pages >/dev/null 2>&1 || ls_rc=$?
+              if [ "${ls_rc}" -eq 0 ]; then
+                rm -rf _gh_pages_check
+                git clone --depth 1 --filter=blob:none --sparse --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
+                git -C _gh_pages_check sparse-checkout set apt/dists
+                all_present="true"
+                for arch in amd64 arm64 i386 armhf; do
+                  pkg_file="_gh_pages_check/apt/dists/stable/main/binary-${arch}/Packages"
+                  if [ ! -f "${pkg_file}" ] || ! awk -v ver="${deb_ver}-${rev}" 'BEGIN{RS=""; found=0} index("\n" $0 "\n", "\nPackage: xray\n") > 0 && index("\n" $0 "\n", "\nVersion: " ver "\n") > 0 {found=1; exit} END{exit !found}' "${pkg_file}"; then
+                    echo "Missing xray ${deb_ver}-${rev} in stable/${arch}"
+                    all_present="false"
+                    break
+                  fi
+                done
+                if [ "${all_present}" = "true" ]; then
+                  has_apt="true"
                 fi
-              done
-              if [ "${all_present}" = "true" ]; then
-                has_apt="true"
+                rm -rf _gh_pages_check
+              elif [ "${ls_rc}" -ne 2 ]; then
+                echo "Error: failed to query gh-pages branch (git ls-remote exit ${ls_rc})" >&2
+                exit "${ls_rc}"
               fi
-              rm -rf _gh_pages_check
             fi
 
             if [ "${has_release}" = "true" ] && [ "${has_apt}" = "true" ]; then

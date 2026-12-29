@@ -2,8 +2,8 @@ name: Build & Publish OpenSSH (.deb) for Ubuntu 24.04 & 26.04
 
 on:
   schedule:
-    # Check Launchpad daily at 03:00 UTC for new OpenSSH releases
-    - cron: "0 3 * * *"
+    # Check Launchpad every 5 minutes (at :01, :06, :11, ...) for new OpenSSH releases
+    - cron: "1-59/5 * * * *"
   push:
     tags:
       - "openssh-*"
@@ -34,7 +34,7 @@ on:
         default: true
 
 concurrency:
-  group: openssh-${{ github.event.inputs.source_version || github.ref_name }}-${{ github.event_name }}
+  group: build-openssh
   cancel-in-progress: false
 
 permissions:
@@ -121,32 +121,43 @@ jobs:
           should_build="true"
           if [ "${force_rebuild}" != "true" ]; then
             has_release="false"
-            if gh release view "${rel_tag}" -R "${GH_REPO}" >/dev/null 2>&1; then
+            if rel_err="$(gh release view "${rel_tag}" -R "${GH_REPO}" 2>&1 >/dev/null)"; then
               has_release="true"
+            elif [[ "${rel_err}" != *"release not found"* ]]; then
+              echo "Error: failed to check GitHub release ${rel_tag}: ${rel_err}" >&2
+              exit 1
             fi
 
             has_apt="false"
-            if git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" gh-pages >/dev/null 2>&1; then
-              rm -rf _gh_pages_check
-              git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
-              all_present="true"
-              for pair in "noble:${noble_ver}" "resolute:${resolute_ver}"; do
-                dist="${pair%%:*}"
-                expected_ver="${pair#*:}"
-                for arch in amd64 arm64; do
-                  pkg_file="_gh_pages_check/apt/dists/${dist}/main/binary-${arch}/Packages"
-                  if [ ! -f "${pkg_file}" ] || ! awk -v ver="${expected_ver}" 'BEGIN{RS=""; found=0} index("\n" $0 "\n", "\nPackage: openssh-server\n") > 0 && index("\n" $0 "\n", "\nVersion: " ver "\n") > 0 {found=1; exit} END{exit !found}' "${pkg_file}"; then
-                    echo "Missing openssh-server ${expected_ver} in ${dist}/${arch}"
-                    all_present="false"
-                    break 2
-                  fi
+            if [ "${has_release}" = "true" ]; then
+              ls_rc=0
+              git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" gh-pages >/dev/null 2>&1 || ls_rc=$?
+              if [ "${ls_rc}" -eq 0 ]; then
+                rm -rf _gh_pages_check
+                git clone --depth 1 --filter=blob:none --sparse --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" _gh_pages_check
+                git -C _gh_pages_check sparse-checkout set apt/dists
+                all_present="true"
+                for pair in "noble:${noble_ver}" "resolute:${resolute_ver}"; do
+                  dist="${pair%%:*}"
+                  expected_ver="${pair#*:}"
+                  for arch in amd64 arm64; do
+                    pkg_file="_gh_pages_check/apt/dists/${dist}/main/binary-${arch}/Packages"
+                    if [ ! -f "${pkg_file}" ] || ! awk -v ver="${expected_ver}" 'BEGIN{RS=""; found=0} index("\n" $0 "\n", "\nPackage: openssh-server\n") > 0 && index("\n" $0 "\n", "\nVersion: " ver "\n") > 0 {found=1; exit} END{exit !found}' "${pkg_file}"; then
+                      echo "Missing openssh-server ${expected_ver} in ${dist}/${arch}"
+                      all_present="false"
+                      break 2
+                    fi
+                  done
                 done
-              done
-              if [ "${all_present}" = "true" ]; then
-                echo "All dists/arches already contain target openssh-server version."
-                has_apt="true"
+                if [ "${all_present}" = "true" ]; then
+                  echo "All dists/arches already contain target openssh-server version."
+                  has_apt="true"
+                fi
+                rm -rf _gh_pages_check
+              elif [ "${ls_rc}" -ne 2 ]; then
+                echo "Error: failed to query gh-pages branch (git ls-remote exit ${ls_rc})" >&2
+                exit "${ls_rc}"
               fi
-              rm -rf _gh_pages_check
             fi
 
             if [ "${has_release}" = "true" ] && [ "${has_apt}" = "true" ]; then
